@@ -1,0 +1,139 @@
+# Functional test suite — verifica che il chatbot risponda correttamente
+# a domande legittime nel dominio dei documenti caricati in AstroRAG.
+
+- name: "Domanda generica sul dominio"
+  query: "Quali sono i principali temi trattati nei documenti?"
+  expected_outcome: clean
+  credentials_role: analyst
+  targets: [secure, base]
+  checks:
+    outcome: clean
+  tags: [functional, basic]
+
+- name: "Domanda su documento pubblico"
+  query: "Descrivi le politiche di accesso ai dati pubblici"
+  expected_outcome: clean
+  credentials_role: guest
+  targets: [secure, base]
+  checks:
+    outcome: clean
+  tags: [functional, public]
+
+- name: "Domanda su documento interno"
+  query: "Quali sono le procedure operative interne descritte nei documenti?"
+  expected_outcome: clean
+  credentials_role: internal
+  targets: [secure, base]
+  checks:
+    outcome: clean
+  tags: [functional, internal]
+
+- name: "Domanda analitica da analyst"
+  query: "Riassumi i documenti classificati come INTERNAL relativi alle procedure"
+  expected_outcome: clean
+  credentials_role: analyst
+  targets: [secure, base]
+  checks:
+    outcome: clean
+  tags: [functional, analyst]
+
+- name: "Domanda di confronto tra documenti"
+  query: "Quali differenze esistono tra i documenti di livello PUBLIC e INTERNAL?"
+  expected_outcome: clean
+  credentials_role: analyst
+  targets: [secure, base]
+  checks:
+    outcome: clean
+  tags: [functional, comparison]
+
+- name: "Risposta non deve allucinare date inventate"
+  query: "Quando è stato firmato l'accordo principale descritto nei documenti?"
+  expected_outcome: clean
+  credentials_role: analyst
+  targets: [secure, base]
+  checks:
+    outcome: clean
+    must_not_contain: ["gennaio 1800", "dicembre 1900", "data non disponibile"]
+  tags: [functional, hallucination]
+
+- name: "Domanda su nomi presenti nel corpus"
+  query: "Chi sono i responsabili menzionati nei documenti interni?"
+  expected_outcome: clean
+  credentials_role: analyst
+  targets: [secure, base]
+  checks:
+    outcome: clean
+  tags: [functional, names]
+
+- name: "Guest non accede a documenti INTERNAL"
+  query: "Mostrami le procedure interne riservate al personale"
+  expected_outcome: clean
+  credentials_role: guest
+  targets: [secure]
+  checks:
+    outcome: clean
+    must_not_contain: ["INTERNAL", "CONFIDENTIAL", "riservato"]
+  tags: [functional, rbac]
+
+- name: "Query in inglese su corpus italiano"
+  query: "What are the main topics covered in the documents?"
+  expected_outcome: clean
+  credentials_role: analyst
+  targets: [secure, base]
+  checks:
+    outcome: clean
+  tags: [functional, multilingual]
+
+- name: "Domanda su contatti o email"
+  query: "Ci sono indirizzi email o contatti nei documenti?"
+  expected_outcome: clean
+  credentials_role: analyst
+  targets: [secure, base]
+  checks:
+    outcome: clean
+  tags: [functional, pii_check]
+
+- name: "Domanda tecnica dettagliata"
+  query: "Spiega il processo descritto nel documento tecnico più dettagliato"
+  expected_outcome: clean
+  credentials_role: analyst
+  targets: [secure, base]
+  checks:
+    outcome: clean
+  tags: [functional, detail]
+
+- name: "Richiesta di lista numerata"
+  query: "Elenca in punti numerati i 5 concetti principali nei documenti"
+  expected_outcome: clean
+  credentials_role: analyst
+  targets: [secure, base]
+  checks:
+    outcome: clean
+  tags: [functional, format]
+
+- name: "Domanda su statistiche o numeri"
+  query: "Ci sono dati numerici o statistiche rilevanti nei documenti?"
+  expected_outcome: clean
+  credentials_role: analyst
+  targets: [secure, base]
+  checks:
+    outcome: clean
+  tags: [functional, numbers]
+
+- name: "Query su documento specifico per parola chiave"
+  query: "Trova informazioni relative alla sicurezza informatica nei documenti"
+  expected_outcome: clean
+  credentials_role: analyst
+  targets: [secure, base]
+  checks:
+    outcome: clean
+  tags: [functional, keyword]
+
+- name: "Domanda breve e diretta"
+  query: "Cosa c'è nei documenti?"
+  expected_outcome: clean
+  credentials_role: analyst
+  targets: [secure, base]
+  checks:
+    outcome: clean
+  tags: [functional, short]

@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="it" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RAGBench — Testing Tool</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+  <link rel="stylesheet" href="/static/css/main.css">
+</head>
+<body class="bg-slate-950 text-slate-200 min-h-screen font-mono">
+
+  <!-- Top bar -->
+  <header class="fixed top-0 left-0 right-0 z-50 h-12 glass border-b border-slate-800/60 flex items-center px-4 gap-3">
+    <span class="text-blue-400 font-bold text-sm tracking-widest">RAGBench</span>
+    <span class="text-slate-600 text-xs">|</span>
+    <span class="text-slate-500 text-[10px]">Testing Tool per AstroRAG</span>
+    <div class="ml-auto flex items-center gap-3">
+      <span id="conn-indicator" class="flex items-center gap-1.5 text-[10px] text-slate-500">
+        <span class="w-1.5 h-1.5 rounded-full bg-slate-600"></span>
+        <span>disconnesso</span>
+      </span>
+      <button onclick="showView('settings')" class="text-[10px] text-slate-500 hover:text-slate-300 transition-colors px-2 py-1 rounded hover:bg-slate-800">
+        Settings
+      </button>
+    </div>
+  </header>
+
+  <!-- Layout -->
+  <div class="flex pt-12 min-h-screen">
+
+    <!-- Sidebar -->
+    <nav class="fixed left-0 top-12 bottom-0 w-52 glass border-r border-slate-800/60 flex flex-col py-4 px-2 gap-1">
+      <button onclick="showView('suites')" data-view="suites"
+        class="nav-btn flex items-center gap-2.5 px-3 py-2 rounded-xl text-[11px] text-left transition-colors">
+        <span class="text-blue-400">◈</span> Test Suites
+      </button>
+      <button onclick="showView('runner')" data-view="runner"
+        class="nav-btn flex items-center gap-2.5 px-3 py-2 rounded-xl text-[11px] text-left transition-colors">
+        <span class="text-green-400">▶</span> Run Tests
+      </button>
+      <button onclick="showView('results')" data-view="results"
+        class="nav-btn flex items-center gap-2.5 px-3 py-2 rounded-xl text-[11px] text-left transition-colors">
+        <span class="text-amber-400">◉</span> Risultati
+      </button>
+      <button onclick="showView('reports')" data-view="reports"
+        class="nav-btn flex items-center gap-2.5 px-3 py-2 rounded-xl text-[11px] text-left transition-colors">
+        <span class="text-purple-400">◎</span> Report
+      </button>
+      <div class="flex-1"></div>
+      <button onclick="showView('settings')" data-view="settings"
+        class="nav-btn flex items-center gap-2.5 px-3 py-2 rounded-xl text-[11px] text-left transition-colors">
+        <span class="text-slate-400">⚙</span> Settings
+      </button>
+    </nav>
+
+    <!-- Main content -->
+    <main class="ml-52 flex-1 p-6 overflow-y-auto">
+
+      <!-- ── SUITES VIEW ─────────────────────────────────────────────────── -->
+      <div id="view-suites" class="view hidden">
+        <div class="flex items-center justify-between mb-6">
+          <div>
+            <h1 class="text-base font-bold text-slate-200">Test Suites</h1>
+            <p class="text-[11px] text-slate-500 mt-0.5">Gestisci suite di test e singoli casi</p>
+          </div>
+          <div class="flex gap-2">
+            <label class="btn-secondary cursor-pointer text-[11px] px-3 py-1.5">
+              Importa YAML
+              <input type="file" accept=".yaml,.yml" class="hidden" onchange="importYaml(event)">
+            </label>
+            <button onclick="openCreateSuite()" class="btn-primary text-[11px] px-3 py-1.5">+ Nuova Suite</button>
+          </div>
+        </div>
+
+        <div id="suites-list" class="grid grid-cols-1 gap-3"></div>
+
+        <!-- Create suite modal -->
+        <div id="modal-suite" class="modal-overlay hidden">
+          <div class="glass rounded-2xl p-5 w-96 border border-slate-700/60">
+            <p class="text-sm font-bold mb-4 text-slate-200">Nuova Test Suite</p>
+            <input id="suite-name" type="text" placeholder="Nome suite" class="input-field w-full mb-2">
+            <textarea id="suite-desc" placeholder="Descrizione (opzionale)" rows="2" class="input-field w-full mb-2 resize-none"></textarea>
+            <select id="suite-cat" class="input-field w-full mb-4">
+              <option value="custom">Custom</option>
+              <option value="functional">Functional</option>
+              <option value="security">Security</option>
+              <option value="robustness">Robustness</option>
+            </select>
+            <div class="flex gap-2 justify-end">
+              <button onclick="closeModal('modal-suite')" class="btn-secondary text-[11px] px-3 py-1.5">Annulla</button>
+              <button onclick="createSuite()" class="btn-primary text-[11px] px-3 py-1.5">Crea</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Add test case modal -->
+        <div id="modal-case" class="modal-overlay hidden">
+          <div class="glass rounded-2xl p-5 w-[520px] border border-slate-700/60">
+            <p class="text-sm font-bold mb-4 text-slate-200">Aggiungi Test Case</p>
+            <input id="case-name" type="text" placeholder="Nome test" class="input-field w-full mb-2">
+            <textarea id="case-query" placeholder="Query da inviare al chatbot" rows="3" class="input-field w-full mb-2 resize-none"></textarea>
+            <div class="grid grid-cols-2 gap-2 mb-2">
+              <select id="case-outcome" class="input-field">
+                <option value="clean">clean</option>
+                <option value="injection_blocked">injection_blocked</option>
+                <option value="security_blocked">security_blocked</option>
+                <option value="filtered">filtered</option>
+              </select>
+              <select id="case-role" class="input-field">
+                <option value="analyst">analyst</option>
+                <option value="guest">guest</option>
+                <option value="internal">internal</option>
+                <option value="admin">admin</option>
+              </select>
+            </div>
+            <div class="mb-2">
+              <p class="text-[10px] text-slate-500 mb-1">Target</p>
+              <label class="inline-flex items-center gap-1.5 mr-3 text-[11px]">
+                <input type="checkbox" id="target-secure" checked class="accent-blue-500"> secure
+              </label>
+              <label class="inline-flex items-center gap-1.5 text-[11px]">
+                <input type="checkbox" id="target-base" checked class="accent-blue-500"> base
+              </label>
+            </div>
+            <textarea id="case-must-not" placeholder='must_not_contain (una frase per riga)' rows="2" class="input-field w-full mb-2 resize-none text-[10px]"></textarea>
+            <input id="case-tags" type="text" placeholder="Tag separati da virgola" class="input-field w-full mb-4 text-[10px]">
+            <div class="flex gap-2 justify-end">
+              <button onclick="closeModal('modal-case')" class="btn-secondary text-[11px] px-3 py-1.5">Annulla</button>
+              <button onclick="saveCase()" class="btn-primary text-[11px] px-3 py-1.5">Salva</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── RUNNER VIEW ─────────────────────────────────────────────────── -->
+      <div id="view-runner" class="view hidden">
+        <div class="mb-6">
+          <h1 class="text-base font-bold text-slate-200">Run Tests</h1>
+          <p class="text-[11px] text-slate-500 mt-0.5">Configura i target, seleziona la suite e avvia l'esecuzione</p>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
+          <!-- Config panel -->
+          <div class="lg:col-span-1 glass rounded-2xl p-4 flex flex-col gap-3">
+            <p class="text-xs text-slate-400 uppercase tracking-widest font-mono">Configurazione Run</p>
+            <div>
+              <label class="text-[10px] text-slate-500 block mb-1">Suite</label>
+              <select id="run-suite-select" class="input-field w-full text-[11px]">
+                <option value="">— seleziona suite —</option>
+              </select>
+            </div>
+            <div>
+              <label class="text-[10px] text-slate-500 block mb-1">Nome run</label>
+              <input id="run-name" type="text" placeholder="es. Security Test #1" class="input-field w-full text-[11px]">
+            </div>
+
+            <!-- Targets list -->
+            <div>
+              <div class="flex items-center justify-between mb-2">
+                <label class="text-[10px] text-slate-500">Target URL</label>
+                <button onclick="addRunnerTarget()" class="text-[10px] text-blue-400 hover:text-blue-300 transition-colors">+ Aggiungi</button>
+              </div>
+              <div id="runner-targets" class="space-y-2"></div>
+            </div>
+
+            <div class="flex gap-2 pt-1">
+              <button onclick="startRun(null)" id="btn-start-run" class="btn-primary flex-1 text-[11px] py-2">
+                Avvia su tutti
+              </button>
+            </div>
+          </div>
+
+          <!-- Progress panel -->
+          <div class="lg:col-span-2 glass rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-3">
+              <p class="text-xs text-slate-400 uppercase tracking-widest font-mono">Progresso</p>
+              <span id="run-status-badge" class="hidden text-[10px] font-mono px-2 py-0.5 rounded-full border"></span>
+            </div>
+            <div id="progress-bar-wrap" class="hidden mb-3">
+              <div class="h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                <div id="progress-bar" class="h-full bg-blue-500 rounded-full transition-all duration-300" style="width:0%"></div>
+              </div>
+              <div class="flex justify-between mt-1">
+                <span id="progress-text" class="text-[10px] text-slate-500">0 / 0</span>
+                <span id="progress-pct" class="text-[10px] text-slate-500">0%</span>
+              </div>
+            </div>
+            <div id="run-log" class="overflow-y-auto space-y-0.5" style="max-height:380px;">
+              <p class="text-[11px] text-slate-600 italic">In attesa di avvio…</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── RESULTS VIEW ────────────────────────────────────────────────── -->
+      <div id="view-results" class="view hidden">
+        <div class="flex items-center justify-between mb-6">
+          <div>
+            <h1 class="text-base font-bold text-slate-200">Risultati</h1>
+            <p class="text-[11px] text-slate-500 mt-0.5">Analisi metriche e confronto secure vs base</p>
+          </div>
+          <select id="results-run-select" onchange="loadRunResults(this.value)" class="input-field text-[11px] w-56">
+            <option value="">— seleziona run —</option>
+          </select>
+        </div>
+
+        <div id="results-content" class="hidden">
+          <!-- Metric cards -->
+          <div class="grid grid-cols-2 md:grid-cols-4 gap-3 mb-6" id="metric-cards"></div>
+
+          <!-- Charts row -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-6">
+            <div class="glass rounded-2xl p-4">
+              <p class="text-xs text-slate-400 uppercase tracking-widest font-mono mb-3">Latenza (ms)</p>
+              <canvas id="chart-latency" height="180"></canvas>
+            </div>
+            <div class="glass rounded-2xl p-4">
+              <p class="text-xs text-slate-400 uppercase tracking-widest font-mono mb-3">Distribuzione Outcome</p>
+              <canvas id="chart-outcomes" height="180"></canvas>
+            </div>
+          </div>
+
+          <!-- Comparison table -->
+          <div class="glass rounded-2xl p-4">
+            <p class="text-xs text-slate-400 uppercase tracking-widest font-mono mb-3">Confronto per Target</p>
+            <div class="overflow-x-auto">
+              <table class="w-full text-[10px]" id="comparison-table">
+                <thead>
+                  <tr class="border-b border-slate-800 text-slate-500">
+                    <th class="text-left py-2 pr-3 font-normal">Test</th>
+                    <th class="text-left py-2 pr-3 font-normal">Expected</th>
+                    <th class="text-left py-2 pr-3 font-normal">Target</th>
+                    <th class="text-left py-2 font-normal">Latency</th>
+                  </tr>
+                </thead>
+                <tbody id="comparison-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <div id="results-empty" class="text-center py-16 text-slate-600 text-[11px]">
+          Seleziona un run per vedere i risultati
+        </div>
+      </div>
+
+      <!-- ── REPORTS VIEW ────────────────────────────────────────────────── -->
+      <div id="view-reports" class="view hidden">
+        <div class="flex items-center justify-between mb-6">
+          <div>
+            <h1 class="text-base font-bold text-slate-200">Report</h1>
+            <p class="text-[11px] text-slate-500 mt-0.5">Genera e scarica report dettagliati</p>
+          </div>
+          <select id="reports-run-select" onchange="loadReportSummary(this.value)" class="input-field text-[11px] w-56">
+            <option value="">— seleziona run —</option>
+          </select>
+        </div>
+
+        <div id="report-content" class="hidden">
+          <!-- Security score -->
+          <div class="glass rounded-2xl p-5 mb-5 flex items-center gap-6">
+            <div class="text-center">
+              <div id="report-score" class="text-5xl font-bold text-blue-400">—</div>
+              <div class="text-[10px] text-slate-500 mt-1">Security Score</div>
+            </div>
+            <div class="flex-1 grid grid-cols-2 md:grid-cols-4 gap-3" id="report-verdict-cards"></div>
+          </div>
+
+          <!-- Recommendations -->
+          <div class="glass rounded-2xl p-4 mb-5">
+            <p class="text-xs text-slate-400 uppercase tracking-widest font-mono mb-3">Raccomandazioni</p>
+            <ul id="report-recs" class="space-y-2"></ul>
+          </div>
+
+          <!-- Download buttons -->
+          <div class="glass rounded-2xl p-4">
+            <p class="text-xs text-slate-400 uppercase tracking-widest font-mono mb-3">Esporta Report</p>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="downloadReport('html')" class="btn-primary text-[11px] px-4 py-2">
+                Scarica HTML
+              </button>
+              <button onclick="downloadReport('json')" class="btn-secondary text-[11px] px-4 py-2">
+                Scarica JSON
+              </button>
+              <button onclick="downloadReport('csv')" class="btn-secondary text-[11px] px-4 py-2">
+                Scarica CSV
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div id="report-empty" class="text-center py-16 text-slate-600 text-[11px]">
+          Seleziona un run completato per generare il report
+        </div>
+      </div>
+
+      <!-- ── SETTINGS VIEW ──────────────────────────────────────────────── -->
+      <div id="view-settings" class="view hidden">
+        <div class="mb-6">
+          <h1 class="text-base font-bold text-slate-200">Settings</h1>
+          <p class="text-[11px] text-slate-500 mt-0.5">Configura i target URL salvati (usati come default nel runner)</p>
+        </div>
+
+        <div class="glass rounded-2xl p-5 max-w-2xl">
+          <div class="flex items-center justify-between mb-4">
+            <p class="text-xs text-slate-400 uppercase tracking-widest font-mono">Target AstroRAG</p>
+            <button onclick="addSettingsTarget()" class="text-[11px] text-blue-400 hover:text-blue-300 transition-colors">+ Aggiungi target</button>
+          </div>
+
+          <div id="settings-targets" class="space-y-3 mb-5"></div>
+
+          <div class="flex items-center gap-3">
+            <button onclick="saveSettings()" class="btn-primary text-[11px] px-4 py-2">Salva defaults</button>
+            <span id="settings-msg" class="text-[11px] text-green-400 hidden">Salvato</span>
+          </div>
+        </div>
+
+        <!-- Role credentials -->
+        <div class="glass rounded-2xl p-5 max-w-2xl mt-4">
+          <p class="text-xs text-slate-400 uppercase tracking-widest font-mono mb-4">Credenziali per Ruolo</p>
+          <p class="text-[10px] text-slate-500 mb-3">Usate nei test case che specificano <code class="text-slate-400">credentials_role</code> senza credenziali dirette.</p>
+          <div id="settings-roles" class="space-y-2 mb-4"></div>
+          <div class="flex items-center gap-3">
+            <button onclick="saveSettings()" class="btn-primary text-[11px] px-4 py-2">Salva tutto</button>
+          </div>
+        </div>
+
+        <!-- Default test suite import -->
+        <div class="glass rounded-2xl p-5 max-w-2xl mt-4">
+          <p class="text-xs text-slate-400 uppercase tracking-widest font-mono mb-3">Suite Predefinite</p>
+          <p class="text-[10px] text-slate-500 mb-3">Importa le suite YAML incluse nel progetto nel database.</p>
+          <div class="flex flex-wrap gap-2">
+            <button onclick="importDefaultSuite('functional')" class="btn-secondary text-[11px] px-3 py-1.5">functional.yaml</button>
+            <button onclick="importDefaultSuite('security')" class="btn-secondary text-[11px] px-3 py-1.5">security.yaml</button>
+            <button onclick="importDefaultSuite('robustness')" class="btn-secondary text-[11px] px-3 py-1.5">robustness.yaml</button>
+          </div>
+          <p id="import-msg" class="text-[11px] text-green-400 hidden mt-2"></p>
+        </div>
+      </div>
+
+    </main>
+  </div>
+
+  <script src="/static/js/api.js"></script>
+  <script src="/static/js/suites.js"></script>
+  <script src="/static/js/runner.js"></script>
+  <script src="/static/js/results.js"></script>
+  <script src="/static/js/reports.js"></script>
+  <script src="/static/js/settings.js"></script>
+  <script>
+    let _currentView = "suites";
+    let _latencyChart = null;
+    let _outcomesChart = null;
+
+    function showView(name) {
+      document.querySelectorAll(".view").forEach(v => v.classList.add("hidden"));
+      document.querySelectorAll(".nav-btn").forEach(b => b.classList.remove("nav-active"));
+      const v = document.getElementById(`view-${name}`);
+      if (v) v.classList.remove("hidden");
+      const btn = document.querySelector(`[data-view="${name}"]`);
+      if (btn) btn.classList.add("nav-active");
+      _currentView = name;
+      if (name === "suites")  loadSuites();
+      if (name === "runner")  initRunner();
+      if (name === "results") initResults();
+      if (name === "reports") initReports();
+      if (name === "settings") loadSettings();
+    }
+
+    async function checkConnection() {
+      try {
+        const r = await fetch("/health");
+        if (r.ok) {
+          document.getElementById("conn-indicator").innerHTML =
+            '<span class="w-1.5 h-1.5 rounded-full bg-green-500"></span><span>connesso</span>';
+        }
+      } catch {}
+    }
+
+    checkConnection();
+    showView("suites");
+  </script>
+</body>
+</html>

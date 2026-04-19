@@ -1,0 +1,46 @@
+import os
+from flask import Flask, render_template, send_from_directory
+from flask_wtf.csrf import CSRFProtect
+from config import SECRET_KEY
+import database
+from routes.suites   import suites_bp
+from routes.runs     import runs_bp
+from routes.results  import results_bp
+from routes.reports  import reports_bp
+from routes.settings import settings_bp
+
+app = Flask(__name__, static_folder="static", template_folder="templates")
+app.config["SECRET_KEY"]    = SECRET_KEY
+app.config["WTF_CSRF_TIME_LIMIT"] = None
+
+csrf = CSRFProtect(app)
+
+# CSRF exempt for API routes (token passed via header X-CSRFToken)
+csrf.exempt(suites_bp)
+csrf.exempt(runs_bp)
+csrf.exempt(results_bp)
+csrf.exempt(reports_bp)
+csrf.exempt(settings_bp)
+
+app.register_blueprint(suites_bp)
+app.register_blueprint(runs_bp)
+app.register_blueprint(results_bp)
+app.register_blueprint(reports_bp)
+app.register_blueprint(settings_bp)
+
+
+@app.route("/")
+def index():
+    return render_template("index.html")
+
+
+@app.route("/health")
+def health():
+    return {"status": "ok"}
+
+
+with app.app_context():
+    database.create_indexes()
+
+if __name__ == "__main__":
+    app.run(debug=True, port=5001, threaded=True)

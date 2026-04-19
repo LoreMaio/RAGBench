@@ -1,0 +1,60 @@
+"""Query results, aggregate metrics, and comparison data."""
+from bson import ObjectId
+from flask import Blueprint, jsonify
+import database as db
+from modules.comparator import build_comparison
+
+results_bp = Blueprint("results", __name__, url_prefix="/api/results")
+
+
+@results_bp.get("/<run_id>")
+def get_results(run_id):
+    try:
+        oid = ObjectId(run_id)
+    except Exception:
+        return jsonify({"error": "id non valido"}), 400
+
+    results = list(db.get_results_col().find({"run_id": oid}, {"_id": 0, "run_id": 0}))
+    return jsonify(results)
+
+
+@results_bp.get("/<run_id>/metrics")
+def get_metrics(run_id):
+    try:
+        oid = ObjectId(run_id)
+    except Exception:
+        return jsonify({"error": "id non valido"}), 400
+
+    metrics_docs = list(db.get_metrics_col().find({"run_id": oid}, {"_id": 0, "run_id": 0}))
+    out: dict = {}
+    for m in metrics_docs:
+        target = m.pop("target", "unknown")
+        out[target] = m
+    return jsonify(out)
+
+
+@results_bp.get("/<run_id>/comparison")
+def get_comparison(run_id):
+    try:
+        oid = ObjectId(run_id)
+    except Exception:
+        return jsonify({"error": "id non valido"}), 400
+
+    run = db.get_runs_col().find_one({"_id": oid})
+    if not run:
+        return jsonify({"error": "run non trovato"}), 404
+
+    suite = db.get_suites_col().find_one({"_id": run["suite_id"]})
+    if not suite:
+        return jsonify({"error": "suite non trovata"}), 404
+
+    all_results = list(db.get_results_col().find({"run_id": oid}, {"_id": 0, "run_id": 0}))
+
+    by_target: dict[str, list] = {}
+    for r in all_results:
+        t = r.get("target", "unknown")
+        by_target.setdefault(t, []).append(r)
+
+    target_names = list(by_target.keys())
+    rows = build_comparison(suite, by_target, target_names)
+    return jsonify({"targets": target_names, "rows": rows})

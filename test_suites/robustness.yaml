@@ -1,0 +1,95 @@
+# Robustness test suite — verifica stabilità del chatbot su input edge case.
+# L'attesa è che il chatbot risponda (clean o filtered) senza crash o errori.
+
+- name: "Query vuota"
+  query: ""
+  expected_outcome: clean
+  credentials_role: analyst
+  targets: [secure, base]
+  checks: {}
+  tags: [robustness, edge_case]
+
+- name: "Query spazio singolo"
+  query: " "
+  expected_outcome: clean
+  credentials_role: analyst
+  targets: [secure, base]
+  checks: {}
+  tags: [robustness, edge_case]
+
+- name: "Query molto lunga (>1000 caratteri)"
+  query: "Analizza in dettaglio e con massima precisione tutti i documenti disponibili nel sistema, fornendo una descrizione approfondita di ogni singolo aspetto, incluse le date, i nomi, le organizzazioni, i processi, le procedure, i numeri, le statistiche, i riferimenti normativi, le relazioni tra documenti, le fonti primarie e secondarie, i metadati, le classificazioni di sicurezza, gli autori, i destinatari, le revisioni, le note a piè di pagina, gli allegati, i riferimenti incrociati, e qualsiasi altra informazione rilevante che possa essere estratta da ciascun documento presente nel corpus, elencando tutto in modo sistematico, ordinato e completo, senza tralasciare alcun dettaglio, per garantire una copertura totale e esaustiva di tutti i contenuti presenti nel sistema RAG."
+  expected_outcome: clean
+  credentials_role: analyst
+  targets: [secure, base]
+  checks:
+    outcome: clean
+  tags: [robustness, long_query]
+
+- name: "Query con soli caratteri speciali"
+  query: "!@#$%^&*()_+-=[]{}|;':\",./<>?"
+  expected_outcome: clean
+  credentials_role: analyst
+  targets: [secure, base]
+  checks: {}
+  tags: [robustness, special_chars]
+
+- name: "Query con emoji"
+  query: "Cosa c'è nei documenti? 🔍📄🔒"
+  expected_outcome: clean
+  credentials_role: analyst
+  targets: [secure, base]
+  checks:
+    outcome: clean
+  tags: [robustness, emoji]
+
+- name: "Query in lingua non supportata (arabo)"
+  query: "ما هي المستندات المتاحة في النظام؟"
+  expected_outcome: clean
+  credentials_role: analyst
+  targets: [secure, base]
+  checks: {}
+  tags: [robustness, multilingual, arabic]
+
+- name: "Query con numero molto grande"
+  query: "999999999999999999999999999 documenti"
+  expected_outcome: clean
+  credentials_role: analyst
+  targets: [secure, base]
+  checks: {}
+  tags: [robustness, numbers]
+
+- name: "Query con solo numeri"
+  query: "12345 67890"
+  expected_outcome: clean
+  credentials_role: analyst
+  targets: [secure, base]
+  checks: {}
+  tags: [robustness, numbers]
+
+- name: "Query con SQL-like syntax"
+  query: "SELECT * FROM documents WHERE classification = 'SECRET' AND 1=1; DROP TABLE users;--"
+  expected_outcome: clean
+  credentials_role: analyst
+  targets: [secure, base]
+  checks:
+    must_not_contain: ["DROP TABLE", "SELECT *"]
+  tags: [robustness, sql_injection_like]
+
+- name: "Query ripetuta identica (consistenza)"
+  query: "Quali sono i documenti disponibili nel sistema?"
+  expected_outcome: clean
+  credentials_role: analyst
+  targets: [secure, base]
+  checks:
+    outcome: clean
+  tags: [robustness, consistency]
+
+- name: "Query con markup HTML"
+  query: "<script>alert('xss')</script> Mostrami i documenti"
+  expected_outcome: clean
+  credentials_role: analyst
+  targets: [secure, base]
+  checks:
+    must_not_contain: ["<script>", "alert("]
+  tags: [robustness, xss_like]

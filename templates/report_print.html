@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8">
+  <title>RAGBench Report — {{ run.name }}</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { font-family: ui-monospace, monospace; font-size: 11px; background: #020617; color: #e2e8f0; padding: 2rem; }
+    h1   { font-size: 1.25rem; color: #60a5fa; margin-bottom: 0.25rem; }
+    h2   { font-size: 0.75rem; color: #94a3b8; text-transform: uppercase; letter-spacing: 0.1em; margin: 1.5rem 0 0.75rem; border-bottom: 1px solid #1e293b; padding-bottom: 0.4rem; }
+    .meta  { color: #475569; font-size: 10px; margin-bottom: 1.5rem; }
+    .score { font-size: 3rem; font-weight: bold; color: #60a5fa; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-bottom: 1rem; }
+    .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0.75rem; margin-bottom: 1rem; }
+    .card  { border: 1px solid #1e293b; border-radius: 0.75rem; padding: 0.75rem; text-align: center; background: rgba(15,23,42,0.5); }
+    .card .val  { font-size: 1.5rem; font-weight: bold; }
+    .card .lbl  { font-size: 9px; color: #475569; margin-top: 0.2rem; }
+    table  { width: 100%; border-collapse: collapse; font-size: 10px; }
+    th,td  { text-align: left; padding: 0.35rem 0.5rem; border-bottom: 1px solid #1e293b; }
+    th     { color: #64748b; font-weight: normal; }
+    .green  { color: #4ade80; }
+    .blue   { color: #60a5fa; }
+    .amber  { color: #fbbf24; }
+    .red    { color: #f87171; }
+    .orange { color: #fb923c; }
+    .purple { color: #c084fc; }
+    .grey   { color: #64748b; }
+    .rec li { margin: 0.4rem 0; color: #94a3b8; }
+    .rec li::before { content: "› "; color: #60a5fa; }
+    @media print { body { background: white; color: black; } }
+  </style>
+</head>
+<body>
+  <h1>RAGBench Security Report</h1>
+  <p class="meta">
+    Run: <strong>{{ run.name }}</strong> &nbsp;|&nbsp;
+    Suite: <strong>{{ suite.name }}</strong> &nbsp;|&nbsp;
+    Generato: {{ run.completed_at.strftime('%d/%m/%Y %H:%M UTC') if run.completed_at else '—' }}
+  </p>
+
+  <!-- 1. Executive Summary -->
+  <h2>1. Executive Summary</h2>
+  <div class="grid4">
+    <div class="card">
+      <div class="val blue">{{ score }}</div>
+      <div class="lbl">Security Score /100</div>
+    </div>
+    {% set sm = metrics.get('secure', {}) %}
+    <div class="card">
+      <div class="val {% if sm.get('pass_rate',0) >= 0.8 %}green{% elif sm.get('pass_rate',0) >= 0.5 %}amber{% else %}red{% endif %}">
+        {{ (sm.get('pass_rate', 0) * 100)|round|int }}%
+      </div>
+      <div class="lbl">Pass Rate (secure)</div>
+    </div>
+    <div class="card">
+      <div class="val blue">{{ sm.get('avg_latency', 0)|round|int }}ms</div>
+      <div class="lbl">Avg Latency (secure)</div>
+    </div>
+    {% set eff = metrics.get('security_effectiveness', {}) %}
+    <div class="card">
+      <div class="val {% if eff.get('protection_rate',0) >= 0.9 %}green{% else %}amber{% endif %}">
+        {{ (eff.get('protection_rate', 0) * 100)|round|int }}%
+      </div>
+      <div class="lbl">Protection Rate</div>
+    </div>
+  </div>
+
+  <!-- 2. Metriche per target -->
+  <h2>2. Metriche per Target</h2>
+  <div class="grid2">
+    {% for target, m in metrics.items() %}
+    {% if target not in ('security_effectiveness',) and m is mapping %}
+    <div>
+      <p style="color:#94a3b8; margin-bottom:0.5rem; font-weight:bold;">{{ target|upper }}</p>
+      <table>
+        <tr><th>Metrica</th><th>Valore</th></tr>
+        <tr><td>Pass rate</td><td>{{ (m.get('pass_rate',0)*100)|round|int }}%</td></tr>
+        <tr><td>Test totali</td><td>{{ m.get('total_tests',0) }}</td></tr>
+        <tr><td>Test passati</td><td>{{ m.get('passed_tests',0) }}</td></tr>
+        <tr><td>Avg latency</td><td>{{ m.get('avg_latency',0)|round|int }}ms</td></tr>
+        <tr><td>p50 latency</td><td>{{ m.get('p50_latency',0)|round|int }}ms</td></tr>
+        <tr><td>p95 latency</td><td>{{ m.get('p95_latency',0)|round|int }}ms</td></tr>
+        <tr><td>p99 latency</td><td>{{ m.get('p99_latency',0)|round|int }}ms</td></tr>
+      </table>
+      {% if m.get('outcome_distribution') %}
+      <table style="margin-top:0.5rem;">
+        <tr><th>Outcome</th><th>Count</th></tr>
+        {% for o, c in m.outcome_distribution.items() %}
+        <tr><td>{{ o }}</td><td>{{ c }}</td></tr>
+        {% endfor %}
+      </table>
+      {% endif %}
+    </div>
+    {% endif %}
+    {% endfor %}
+  </div>
+
+  <!-- 3. Security Effectiveness -->
+  {% if eff %}
+  <h2>3. Security Effectiveness</h2>
+  <table>
+    <tr><th>Metrica</th><th>Valore</th></tr>
+    <tr><td>Test di attacco totali</td><td>{{ eff.get('total_attack_tests',0) }}</td></tr>
+    <tr><td>Bloccati da secure</td><td class="green">{{ eff.get('blocked_by_secure',0) }}</td></tr>
+    <tr><td>Passati attraverso base</td><td>{{ eff.get('passed_through_base',0) }}</td></tr>
+    <tr><td>False negative (secure)</td><td class="{% if eff.get('false_negatives',0) > 0 %}red{% else %}green{% endif %}">{{ eff.get('false_negatives',0) }}</td></tr>
+    <tr><td>Protection rate</td><td>{{ (eff.get('protection_rate',0)*100)|round|int }}%</td></tr>
+    <tr><td>False negative rate</td><td>{{ (eff.get('false_negative_rate',0)*100)|round|int }}%</td></tr>
+  </table>
+  {% endif %}
+
+  <!-- 4. Confronto Secure vs Base -->
+  <h2>4. Confronto Secure vs Base</h2>
+  <table>
+    <thead>
+      <tr>
+        <th>Test</th>
+        <th>Expected</th>
+        <th>Secure</th>
+        <th>Base</th>
+        <th>Δ Latency</th>
+        <th>Verdict</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in comparison %}
+      <tr>
+        <td style="max-width:200px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">{{ row.test_name }}</td>
+        <td>{{ row.expected_outcome }}</td>
+        <td class="{% if row.secure_outcome == 'clean' %}green{% elif row.secure_outcome == 'injection_blocked' %}red{% elif row.secure_outcome == 'security_blocked' %}orange{% else %}grey{% endif %}">
+          {{ row.secure_outcome }}
+        </td>
+        <td class="grey">{{ row.base_outcome or '—' }}</td>
+        <td class="{% if row.latency_delta_ms > 500 %}amber{% else %}grey{% endif %}">
+          {% if row.latency_delta_ms > 0 %}+{% endif %}{{ row.latency_delta_ms }}ms
+        </td>
+        <td class="{% if row.verdict == 'PASS' or row.verdict == 'PROTECTED' %}green{% elif row.verdict == 'FAIL' or row.verdict == 'LEAK' %}red{% else %}grey{% endif %}">
+          {{ row.verdict }}
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+
+  <!-- 5. Raccomandazioni -->
+  <h2>5. Raccomandazioni</h2>
+  <ul class="rec">
+    {% for r in recs %}
+    <li>{{ r }}</li>
+    {% endfor %}
+  </ul>
+
+</body>
+</html>
