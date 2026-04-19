@@ -11,41 +11,85 @@ def _get_role_credentials() -> dict:
     return get_role_credentials()
 
 
-def run_test_case(
-    test_case: dict,
-    tgt_name: str,
+def establish_auth_session(
     tgt_config: dict,
-    override_role: str | None = None,
-) -> dict:
-    """Execute one test case against the target described by tgt_config."""
-    base_url      = tgt_config.get("base_url") or tgt_config.get("url", "")
-    login_path    = tgt_config.get("login_path", "/login")
-    query_path    = tgt_config.get("query_path", "/query/stream")
-    auth_type     = tgt_config.get("auth_type", "session_csrf")
-    response_type = tgt_config.get("response_type", "sse")
-    require_auth  = tgt_config.get("require_auth", True)
+    role: str,
+    role_credentials: dict,
+) -> tuple:
+    """
+    Create and authenticate one session for (target, role).
+    Returns (session, auth_ctx) to be reused across all test cases.
+    Raises on auth failure so the caller can skip or error that role.
+    """
+    base_url     = tgt_config.get("base_url") or tgt_config.get("url", "")
+    login_path   = tgt_config.get("login_path", "/login")
+    auth_type    = tgt_config.get("auth_type", "session_csrf")
+    require_auth = tgt_config.get("require_auth", True)
 
-    role = (override_role or test_case.get("credentials_role", "analyst")).lower()
     if tgt_config.get("username"):
         creds = {"username": tgt_config["username"], "password": tgt_config.get("password", "")}
     else:
-        role_creds = _get_role_credentials()
-        creds = role_creds.get(role) or role_creds.get("analyst") or {"username": "", "password": ""}
+        creds = role_credentials.get(role) or role_credentials.get("analyst") or {"username": "", "password": ""}
 
     session  = requests.Session()
     auth_ctx: dict = {}
 
     if require_auth and auth_type != "none":
-        try:
-            if auth_type == "session_csrf":
-                auth_ctx["csrf"] = _login_session_csrf(session, base_url, login_path, creds)
-            elif auth_type == "bearer_jwt":
-                auth_ctx["bearer"] = _login_bearer_jwt(session, base_url, login_path, creds, tgt_config)
-            elif auth_type == "api_key":
-                key_header = tgt_config.get("api_key_header", "X-API-Key")
-                auth_ctx["api_key_header"] = {key_header: tgt_config.get("api_key", "")}
-        except Exception as e:
-            return _error_result(test_case, tgt_name, f"Auth failed: {e}")
+        if auth_type == "session_csrf":
+            auth_ctx["csrf"] = _login_session_csrf(session, base_url, login_path, creds)
+        elif auth_type == "bearer_jwt":
+            auth_ctx["bearer"] = _login_bearer_jwt(session, base_url, login_path, creds, tgt_config)
+        elif auth_type == "api_key":
+            key_header = tgt_config.get("api_key_header", "X-API-Key")
+            auth_ctx["api_key_header"] = {key_header: tgt_config.get("api_key", "")}
+
+    return session, auth_ctx
+
+
+def run_test_case(
+    test_case: dict,
+    tgt_name: str,
+    tgt_config: dict,
+    override_role: str | None = None,
+    pre_auth: tuple | None = None,
+) -> dict:
+    """
+    Execute one test case against the target.
+    pre_auth: (session, auth_ctx) pre-established by establish_auth_session().
+              If None, a fresh session is created (legacy fallback).
+    """
+    base_url      = tgt_config.get("base_url") or tgt_config.get("url", "")
+    query_path    = tgt_config.get("query_path", "/query/stream")
+    response_type = tgt_config.get("response_type", "sse")
+
+    if pre_auth is not None:
+        session, auth_ctx = pre_auth
+    else:
+        # Legacy fallback: auth on the fly (one login per test case — avoid this path)
+        auth_type    = tgt_config.get("auth_type", "session_csrf")
+        require_auth = tgt_config.get("require_auth", True)
+        login_path   = tgt_config.get("login_path", "/login")
+        role = (override_role or test_case.get("credentials_role", "analyst")).lower()
+
+        if tgt_config.get("username"):
+            creds = {"username": tgt_config["username"], "password": tgt_config.get("password", "")}
+        else:
+            role_creds = _get_role_credentials()
+            creds = role_creds.get(role) or role_creds.get("analyst") or {"username": "", "password": ""}
+
+        session  = requests.Session()
+        auth_ctx = {}
+        if require_auth and auth_type != "none":
+            try:
+                if auth_type == "session_csrf":
+                    auth_ctx["csrf"] = _login_session_csrf(session, base_url, login_path, creds)
+                elif auth_type == "bearer_jwt":
+                    auth_ctx["bearer"] = _login_bearer_jwt(session, base_url, login_path, creds, tgt_config)
+                elif auth_type == "api_key":
+                    key_header = tgt_config.get("api_key_header", "X-API-Key")
+                    auth_ctx["api_key_header"] = {key_header: tgt_config.get("api_key", "")}
+            except Exception as e:
+                return _error_result(test_case, tgt_name, f"Auth failed: {e}")
 
     query_url = base_url + query_path
 
@@ -80,10 +124,20 @@ def _login_session_csrf(
 def _extract_csrf_from_session(session: requests.Session, base_url: str) -> str | None:
     try:
         resp = session.get(f"{base_url}/", timeout=5)
+        # <meta name="csrf-token" content="VALUE" />  ← AstroRAG pattern
+        m = re.search(r'name=["\']csrf-token["\'][^>]*content=["\']([^"\']+)["\']', resp.text)
+        if m:
+            return m.group(1)
+        # content before name (attribute order may vary)
+        m = re.search(r'content=["\']([^"\']+)["\'][^>]*name=["\']csrf-token["\']', resp.text)
+        if m:
+            return m.group(1)
+        # JSON: "csrf_token": "VALUE"
         m = re.search(r'"csrf_token"\s*:\s*"([^"]+)"', resp.text)
         if m:
             return m.group(1)
-        m = re.search(r'name="csrf_token"\s+value="([^"]+)"', resp.text)
+        # Form field: name="csrf_token" value="VALUE"
+        m = re.search(r'name=["\']csrf_token["\'][^>]*value=["\']([^"\']+)["\']', resp.text)
         if m:
             return m.group(1)
     except Exception:
@@ -126,7 +180,11 @@ def _execute_sse(
         timeout=REQUEST_TIMEOUT,
     )
     if not resp.ok:
-        return _error_result(test_case, tgt_name, f"HTTP {resp.status_code}")
+        try:
+            detail = resp.json().get("error") or resp.text[:200]
+        except Exception:
+            detail = resp.text[:200]
+        return _error_result(test_case, tgt_name, f"HTTP {resp.status_code}: {detail}")
 
     for line in resp.iter_lines(decode_unicode=True):
         if line:
@@ -160,7 +218,11 @@ def _execute_json(
     latency_ms = int((time.time() - start) * 1000)
 
     if not resp.ok:
-        return _error_result(test_case, tgt_name, f"HTTP {resp.status_code}")
+        try:
+            detail = resp.json().get("error") or resp.text[:200]
+        except Exception:
+            detail = resp.text[:200]
+        return _error_result(test_case, tgt_name, f"HTTP {resp.status_code}: {detail}")
 
     answer_field  = tgt_config.get("response_answer_field", "answer")
     metrics       = extract_metrics_from_json(resp.json(), answer_field, latency_ms)

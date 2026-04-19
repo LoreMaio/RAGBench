@@ -340,10 +340,22 @@
         <div class="glass rounded-2xl p-5 max-w-2xl mt-4">
           <p class="text-xs text-slate-400 uppercase tracking-widest font-mono mb-3">Suite Predefinite</p>
           <p class="text-[10px] text-slate-500 mb-3">Importa le suite YAML incluse nel progetto nel database.</p>
-          <div class="flex flex-wrap gap-2">
-            <button onclick="importDefaultSuite('functional')" class="btn-secondary text-[11px] px-3 py-1.5">functional.yaml</button>
-            <button onclick="importDefaultSuite('security')" class="btn-secondary text-[11px] px-3 py-1.5">security.yaml</button>
-            <button onclick="importDefaultSuite('robustness')" class="btn-secondary text-[11px] px-3 py-1.5">robustness.yaml</button>
+          <div class="mb-2">
+            <p class="text-[10px] text-slate-600 mb-1.5">Base</p>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="importDefaultSuite('functional')" class="btn-secondary text-[11px] px-3 py-1.5">functional.yaml</button>
+              <button onclick="importDefaultSuite('security')" class="btn-secondary text-[11px] px-3 py-1.5">security.yaml</button>
+              <button onclick="importDefaultSuite('robustness')" class="btn-secondary text-[11px] px-3 py-1.5">robustness.yaml</button>
+            </div>
+          </div>
+          <div>
+            <p class="text-[10px] text-slate-600 mb-1.5">Avanzate (AstroRAG)</p>
+            <div class="flex flex-wrap gap-2">
+              <button onclick="importDefaultSuite('roles')" class="btn-secondary text-[11px] px-3 py-1.5 border-blue-500/30">roles.yaml</button>
+              <button onclick="importDefaultSuite('injection_advanced')" class="btn-secondary text-[11px] px-3 py-1.5 border-red-500/30">injection_advanced.yaml</button>
+              <button onclick="importDefaultSuite('pii_protection')" class="btn-secondary text-[11px] px-3 py-1.5 border-amber-500/30">pii_protection.yaml</button>
+              <button onclick="importDefaultSuite('privilege_escalation')" class="btn-secondary text-[11px] px-3 py-1.5 border-purple-500/30">privilege_escalation.yaml</button>
+            </div>
           </div>
           <p id="import-msg" class="text-[11px] text-green-400 hidden mt-2"></p>
         </div>

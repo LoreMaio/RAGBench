@@ -174,6 +174,14 @@ function _startProgressStream(runId) {
       _addLog(log, `Suite: ${escapeHtml(data.suite)} — ${data.total} test`, "info");
     }
 
+    if (data.type === "auth_ok") {
+      _addLog(log, `🔑 Login OK [${data.target}] ruolo: ${data.role}`, "info");
+    }
+
+    if (data.type === "auth_error") {
+      _addLog(log, `✗ Login FALLITO [${data.target}] ruolo: ${data.role} — ${data.error}`, "fail");
+    }
+
     if (data.type === "progress") {
       const p = data.total > 0 ? Math.round((data.done / data.total) * 100) : 0;
       bar.style.width = `${p}%`;

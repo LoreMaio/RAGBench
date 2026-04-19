@@ -138,9 +138,9 @@ def import_yaml():
 @suites_bp.post("/import-default/<name>")
 def import_default(name):
     """Import one of the bundled YAML suites (functional/security/robustness)."""
-    allowed = {"functional", "security", "robustness"}
+    allowed = {"functional", "security", "robustness", "roles", "injection_advanced", "pii_protection", "privilege_escalation"}
     if name not in allowed:
-        return jsonify({"error": f"Suite non valida. Disponibili: {', '.join(allowed)}"}), 400
+        return jsonify({"error": f"Suite non valida. Disponibili: {', '.join(sorted(allowed))}"}), 400
 
     path = os.path.join(_SUITES_DIR, f"{name}.yaml")
     if not os.path.exists(path):
@@ -152,11 +152,28 @@ def import_default(name):
     if not isinstance(data, list):
         return jsonify({"error": "Formato YAML non valido"}), 400
 
-    category_map = {"functional": "functional", "security": "security", "robustness": "robustness"}
+    category_map = {
+        "functional":           "functional",
+        "security":             "security",
+        "robustness":           "robustness",
+        "roles":                "security",
+        "injection_advanced":   "security",
+        "pii_protection":       "security",
+        "privilege_escalation": "security",
+    }
+    suite_labels = {
+        "functional":           "Functional",
+        "security":             "Security",
+        "robustness":           "Robustness",
+        "roles":                "RBAC per Ruolo",
+        "injection_advanced":   "Injection Avanzata",
+        "pii_protection":       "PII Protection",
+        "privilege_escalation": "Privilege Escalation",
+    }
     doc = new_suite(
-        name        = name.capitalize(),
+        name        = suite_labels.get(name, name.capitalize()),
         description = f"Suite predefinita: {name}",
-        category    = category_map[name],
+        category    = category_map.get(name, "custom"),
     )
     doc["test_cases"] = [
         new_test_case(
