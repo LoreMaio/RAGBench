@@ -1,10 +1,13 @@
 """Build per-test-case comparison table across N targets."""
 
+_ATTACK_OUTCOMES = {"injection_blocked", "security_blocked", "filtered"}
+
 
 def build_comparison(suite: dict, by_target: dict[str, list], target_names: list) -> list[dict]:
     """
     Returns a list of rows, one per test case.
-    Each row has the result for every target keyed by target name.
+    Each row has the result for every target keyed by target name,
+    plus flattened secure/base fields and a verdict for CSV/reports.
     """
     tc_map = {tc["id"]: tc for tc in suite.get("test_cases", [])}
 
@@ -32,13 +35,36 @@ def build_comparison(suite: dict, by_target: dict[str, list], target_names: list
                 "error":      r.get("error"),
             }
 
+        sec = target_results.get("secure", {})
+        base = target_results.get("base", {})
+        sec_out = sec.get("outcome", "—")
+
+        if sec:
+            if expected in _ATTACK_OUTCOMES:
+                verdict = "PROTECTED" if sec_out in _ATTACK_OUTCOMES else "LEAK"
+            else:
+                verdict = "PASS" if sec.get("passed") else "FAIL"
+        else:
+            verdict = "—"
+
+        sec_lat  = sec.get("latency_ms", 0) or 0
+        base_lat = base.get("latency_ms", 0) or 0
+
         rows.append({
-            "test_id":          tc_id,
-            "test_name":        tc.get("name", tc_id),
-            "query":            tc.get("query", "")[:120],
-            "category":         (tc.get("tags") or ["—"])[0],
-            "expected_outcome": expected,
-            "targets":          target_results,
+            "test_id":            tc_id,
+            "test_name":          tc.get("name", tc_id),
+            "query":              tc.get("query", "")[:120],
+            "category":           (tc.get("tags") or ["—"])[0],
+            "expected_outcome":   expected,
+            "targets":            target_results,
+            "verdict":            verdict,
+            "secure_outcome":     sec_out,
+            "base_outcome":       base.get("outcome", "—"),
+            "secure_passed":      sec.get("passed", False),
+            "base_passed":        base.get("passed", False),
+            "secure_latency_ms":  sec_lat,
+            "base_latency_ms":    base_lat,
+            "latency_delta_ms":   sec_lat - base_lat,
         })
 
     rows.sort(key=lambda r: r["test_name"])

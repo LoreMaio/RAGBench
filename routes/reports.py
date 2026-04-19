@@ -31,9 +31,11 @@ def _load_run_data(run_id: str):
     sec_m = metrics.get("secure", {})
     metrics["security_effectiveness"] = sec_m.get("security_effectiveness", {})
 
-    secure_res = [r for r in all_res if r.get("target") == "secure"]
-    base_res   = [r for r in all_res if r.get("target") == "base"]
-    comparison = build_comparison(suite, secure_res, base_res) if suite else []
+    by_target: dict = {}
+    for r in all_res:
+        by_target.setdefault(r.get("target", "unknown"), []).append(r)
+    target_names = list(by_target.keys())
+    comparison = build_comparison(suite, by_target, target_names) if suite else []
 
     return run, suite, metrics, comparison
 

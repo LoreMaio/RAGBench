@@ -61,7 +61,7 @@ def _execute_run(run_id: str, suite_id: str, config: dict):
         return
 
     test_cases = suite.get("test_cases", [])
-    targets    = config.get("targets", _DEFAULT_TARGETS)
+    targets    = config.get("targets", [])
     total      = len(test_cases) * len(targets)
     done       = 0
 
