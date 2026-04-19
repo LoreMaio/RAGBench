@@ -7,7 +7,7 @@ from routes.suites   import suites_bp
 from routes.runs     import runs_bp
 from routes.results  import results_bp
 from routes.reports  import reports_bp
-from routes.settings import settings_bp
+from routes.settings import settings_bp, load_settings_from_db
 
 app = Flask(__name__, static_folder="static", template_folder="templates")
 app.config["SECRET_KEY"]    = SECRET_KEY
@@ -41,6 +41,7 @@ def health():
 
 with app.app_context():
     database.create_indexes()
+    load_settings_from_db()
 
 if __name__ == "__main__":
     app.run(debug=True, port=5001, threaded=True)

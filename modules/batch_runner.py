@@ -67,24 +67,19 @@ def _execute_run(run_id: str, suite_id: str, config: dict):
 
     _emit(run_id, {"type": "start", "total": total, "suite": suite.get("name", "")})
 
+    override_role = config.get("override_credentials_role")
     all_results: dict[str, list] = {}
 
     for tc in test_cases:
         for tgt in targets:
             tgt_name = tgt["name"]
-            tgt_url  = tgt["url"]
-            tgt_creds = (
-                {"username": tgt["username"], "password": tgt["password"]}
-                if tgt.get("username") else None
-            )
-            require_auth = tgt.get("require_auth", True)
 
             _emit(run_id, {
                 "type": "progress", "test": tc["name"],
                 "target": tgt_name, "done": done, "total": total,
             })
 
-            result = run_test_case(tc, tgt_name, tgt_url, tgt_creds, require_auth=require_auth)
+            result = run_test_case(tc, tgt_name, tgt, override_role=override_role)
             result["run_id"] = ObjectId(run_id)
             results_col.insert_one(result)
             all_results.setdefault(tgt_name, []).append(result)

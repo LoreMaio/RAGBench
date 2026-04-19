@@ -36,39 +36,63 @@ function _renderRunnerTargets() {
     return;
   }
 
-  container.innerHTML = _runnerTargets.map((t, i) => `
+  container.innerHTML = _runnerTargets.map((t, i) => {
+    const authType     = t.auth_type     || "session_csrf";
+    const responseType = t.response_type || "sse";
+    const needsAuth    = t.require_auth !== false && authType !== "none";
+
+    return `
     <div class="border border-slate-800 rounded-xl p-2.5 space-y-1.5">
+      <!-- Row 1: name + auth + run button -->
       <div class="flex items-center gap-1.5">
         <input type="text" value="${escapeHtml(t.name)}" placeholder="Nome"
           class="input-field flex-1 text-[10px] py-1" style="min-width:0"
           oninput="updateRunnerTarget(${i},'name',this.value)">
-        <label class="flex items-center gap-1 text-[10px] text-slate-400">
-          <input type="checkbox" ${t.require_auth !== false ? 'checked' : ''} 
-            onchange="updateRunnerTarget(${i},'require_auth',this.checked)">
+        <label class="flex items-center gap-1 text-[10px] text-slate-400 shrink-0">
+          <input type="checkbox" ${t.require_auth !== false ? 'checked' : ''}
+            onchange="updateRunnerTarget(${i},'require_auth',this.checked); _renderRunnerTargets()">
           Auth
         </label>
         <button onclick="startRun(${i})" title="Esegui solo questo target"
-          class="btn-primary text-[10px] px-2 py-1 whitespace-nowrap">▶ Run</button>
+          class="btn-primary text-[10px] px-2 py-1 whitespace-nowrap shrink-0">▶ Run</button>
         <button onclick="removeRunnerTarget(${i})"
           class="text-slate-600 hover:text-red-400 transition-colors text-base leading-none px-0.5">×</button>
       </div>
-      <input type="text" value="${escapeHtml(t.url)}" placeholder="URL (http://...)"
+
+      <!-- Row 2: base_url -->
+      <input type="text" value="${escapeHtml(t.base_url || t.url || '')}" placeholder="Base URL (http://...)"
         class="input-field w-full text-[10px] py-1"
-        oninput="updateRunnerTarget(${i},'url',this.value)">
+        oninput="updateRunnerTarget(${i},'base_url',this.value)">
+
+      <!-- Row 3: login_path + query_path -->
       <div class="grid grid-cols-2 gap-1.5">
-        <input type="text" value="${escapeHtml(t.username)}" placeholder="Username"
+        <input type="text" value="${escapeHtml(t.login_path || '/login')}" placeholder="Login path"
+          class="input-field text-[10px] py-1" ${!needsAuth ? 'disabled' : ''}
+          oninput="updateRunnerTarget(${i},'login_path',this.value)">
+        <input type="text" value="${escapeHtml(t.query_path || '/query/stream')}" placeholder="Query path"
           class="input-field text-[10px] py-1"
-          oninput="updateRunnerTarget(${i},'username',this.value)">
-        <input type="password" value="${escapeHtml(t.password)}" placeholder="Password"
-          class="input-field text-[10px] py-1"
-          oninput="updateRunnerTarget(${i},'password',this.value)">
+          oninput="updateRunnerTarget(${i},'query_path',this.value)">
       </div>
-    </div>
-  `).join("");
+
+      <!-- Row 4: auth_type + response_type badges (readonly, from settings) -->
+      <div class="flex gap-2 text-[9px]">
+        <span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">auth: ${escapeHtml(authType)}</span>
+        <span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">risposta: ${escapeHtml(responseType)}</span>
+      </div>
+    </div>`;
+  }).join("");
 }
 
 function addRunnerTarget() {
-  _runnerTargets.push({ name: "", url: "", username: "", password: "", require_auth: true });
+  _runnerTargets.push({
+    name: "", base_url: "",
+    login_path: "/login", query_path: "/query/stream",
+    auth_type: "session_csrf", response_type: "sse",
+    require_auth: true,
+    username: "", password: "",
+    api_key: "", api_key_header: "X-API-Key",
+    bearer_token_field: "access_token", response_answer_field: "answer",
+  });
   _renderRunnerTargets();
 }
 
@@ -93,11 +117,15 @@ async function startRun(targetIdx) {
     ? _runnerTargets
     : [_runnerTargets[targetIdx]];
 
-  const validTargets = targets.filter(t => t.name && t.url);
+  const validTargets = targets.filter(t => t.name && (t.base_url || t.url));
   if (validTargets.length === 0) {
     toast("Aggiungi almeno un target con nome e URL", false);
     return;
   }
+
+  // Global user override: null means "use per-test-case credentials_role"
+  const overrideRoleEl = document.getElementById("run-override-role");
+  const overrideRole   = overrideRoleEl && overrideRoleEl.value ? overrideRoleEl.value : null;
 
   const btn = document.getElementById("btn-start-run");
   btn.disabled = true;
@@ -107,7 +135,10 @@ async function startRun(targetIdx) {
     const res = await API.post("/api/runs", {
       suite_id: suiteId,
       name,
-      config: { targets: validTargets },
+      config: {
+        targets: validTargets,
+        ...(overrideRole ? { override_credentials_role: overrideRole } : {}),
+      },
     });
     _activeRunId = res.run_id;
     _startProgressStream(_activeRunId);

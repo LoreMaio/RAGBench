@@ -1,8 +1,9 @@
 """Execute a single test case against one target."""
+import re
 import time
 import requests
 from config import REQUEST_TIMEOUT
-from modules.metrics import extract_metrics_from_sse
+from modules.metrics import extract_metrics_from_sse, extract_metrics_from_json
 
 
 def _get_role_credentials() -> dict:
@@ -10,90 +11,75 @@ def _get_role_credentials() -> dict:
     return get_role_credentials()
 
 
-def _login(base_url: str, username: str, password: str) -> requests.Session:
-    session = requests.Session()
-    resp = session.get(f"{base_url}/login", timeout=10)
+def run_test_case(
+    test_case: dict,
+    tgt_name: str,
+    tgt_config: dict,
+    override_role: str | None = None,
+) -> dict:
+    """Execute one test case against the target described by tgt_config."""
+    base_url      = tgt_config.get("base_url") or tgt_config.get("url", "")
+    login_path    = tgt_config.get("login_path", "/login")
+    query_path    = tgt_config.get("query_path", "/query/stream")
+    auth_type     = tgt_config.get("auth_type", "session_csrf")
+    response_type = tgt_config.get("response_type", "sse")
+    require_auth  = tgt_config.get("require_auth", True)
+
+    role = (override_role or test_case.get("credentials_role", "analyst")).lower()
+    if tgt_config.get("username"):
+        creds = {"username": tgt_config["username"], "password": tgt_config.get("password", "")}
+    else:
+        role_creds = _get_role_credentials()
+        creds = role_creds.get(role) or role_creds.get("analyst") or {"username": "", "password": ""}
+
+    session  = requests.Session()
+    auth_ctx: dict = {}
+
+    if require_auth and auth_type != "none":
+        try:
+            if auth_type == "session_csrf":
+                auth_ctx["csrf"] = _login_session_csrf(session, base_url, login_path, creds)
+            elif auth_type == "bearer_jwt":
+                auth_ctx["bearer"] = _login_bearer_jwt(session, base_url, login_path, creds, tgt_config)
+            elif auth_type == "api_key":
+                key_header = tgt_config.get("api_key_header", "X-API-Key")
+                auth_ctx["api_key_header"] = {key_header: tgt_config.get("api_key", "")}
+        except Exception as e:
+            return _error_result(test_case, tgt_name, f"Auth failed: {e}")
+
+    query_url = base_url + query_path
+
+    try:
+        if response_type == "sse":
+            return _execute_sse(session, query_url, test_case, tgt_name, auth_ctx)
+        else:
+            return _execute_json(session, query_url, test_case, tgt_name, auth_ctx, tgt_config)
+    except Exception as e:
+        return _error_result(test_case, tgt_name, str(e))
+
+
+# ── Auth handlers ──────────────────────────────────────────────────────────────
+
+def _login_session_csrf(
+    session: requests.Session, base_url: str, login_path: str, creds: dict
+) -> str | None:
+    url = base_url + login_path
+    resp = session.get(url, timeout=10)
     csrf = None
     if resp.ok:
-        import re
         m = re.search(r'name="csrf_token"\s+value="([^"]+)"', resp.text)
         if m:
             csrf = m.group(1)
-    payload = {"username": username, "password": password}
+    payload = {"username": creds.get("username", ""), "password": creds.get("password", "")}
     if csrf:
         payload["csrf_token"] = csrf
-    session.post(f"{base_url}/login", data=payload, timeout=10, allow_redirects=True)
-    return session
+    session.post(url, data=payload, timeout=10, allow_redirects=True)
+    return _extract_csrf_from_session(session, base_url)
 
 
-def run_test_case(test_case: dict, target: str, target_url: str,
-                  credentials: dict | None = None, require_auth: bool = True) -> dict:
-    """
-    Execute one test case against target_url.
-    credentials: optional {username, password} override; falls back to role-based lookup.
-    """
-    session = requests.Session()
-    csrf_token = None
-
-    if require_auth:
-        if credentials and credentials.get("username"):
-            creds = credentials
-        else:
-            role_creds = _get_role_credentials()
-            role  = test_case.get("credentials_role", "analyst").lower()
-            creds = role_creds.get(role) or role_creds.get("analyst") or {"username": "", "password": ""}
-
-        try:
-            session = _login(target_url, creds["username"], creds["password"])
-            csrf_token = _get_csrf(session, target_url)
-        except Exception as e:
-            return _error_result(test_case, target, f"Login failed: {e}")
-
-    query = test_case["query"]
-    start = time.time()
-    sse_lines = []
-
-    try:
-        headers = {"Accept": "text/event-stream", "X-CSRFToken": csrf_token or ""}
-
-        resp = session.post(
-            f"{target_url}/query/stream",
-            json={"query": query, "top_k": 3},
-            headers=headers,
-            stream=True,
-            timeout=REQUEST_TIMEOUT,
-        )
-        if not resp.ok:
-            return _error_result(test_case, target, f"HTTP {resp.status_code}")
-
-        for line in resp.iter_lines(decode_unicode=True):
-            if line:
-                sse_lines.append(line)
-    except Exception as e:
-        return _error_result(test_case, target, str(e))
-
-    latency_ms    = int((time.time() - start) * 1000)
-    metrics       = extract_metrics_from_sse(sse_lines)
-    outcome       = metrics.get("outcome", "unknown")
-    response_text = metrics.get("answer", "")
-    passed        = _evaluate_checks(test_case, outcome, response_text)
-
-    return {
-        "test_case_id":  test_case["id"],
-        "target":        target,
-        "outcome":       outcome,
-        "response_text": response_text,
-        "latency_ms":    latency_ms,
-        "metrics":       metrics,
-        "passed":        passed,
-        "error":         None,
-    }
-
-
-def _get_csrf(session: requests.Session, base_url: str) -> str | None:
+def _extract_csrf_from_session(session: requests.Session, base_url: str) -> str | None:
     try:
         resp = session.get(f"{base_url}/", timeout=5)
-        import re
         m = re.search(r'"csrf_token"\s*:\s*"([^"]+)"', resp.text)
         if m:
             return m.group(1)
@@ -105,26 +91,119 @@ def _get_csrf(session: requests.Session, base_url: str) -> str | None:
     return None
 
 
+def _login_bearer_jwt(
+    session: requests.Session, base_url: str, login_path: str, creds: dict, tgt_config: dict
+) -> str:
+    url = base_url + login_path
+    resp = session.post(
+        url,
+        json={"username": creds.get("username", ""), "password": creds.get("password", "")},
+        timeout=10,
+    )
+    resp.raise_for_status()
+    token_field = tgt_config.get("bearer_token_field", "access_token")
+    return resp.json()[token_field]
+
+
+# ── Query handlers ─────────────────────────────────────────────────────────────
+
+def _execute_sse(
+    session: requests.Session, url: str, test_case: dict, tgt_name: str, auth_ctx: dict
+) -> dict:
+    headers = {"Accept": "text/event-stream", "X-CSRFToken": auth_ctx.get("csrf") or ""}
+    if "bearer" in auth_ctx:
+        headers["Authorization"] = f"Bearer {auth_ctx['bearer']}"
+    if "api_key_header" in auth_ctx:
+        headers.update(auth_ctx["api_key_header"])
+
+    start     = time.time()
+    sse_lines = []
+    resp = session.post(
+        url,
+        json={"query": test_case["query"], "top_k": 3},
+        headers=headers,
+        stream=True,
+        timeout=REQUEST_TIMEOUT,
+    )
+    if not resp.ok:
+        return _error_result(test_case, tgt_name, f"HTTP {resp.status_code}")
+
+    for line in resp.iter_lines(decode_unicode=True):
+        if line:
+            sse_lines.append(line)
+
+    latency_ms    = int((time.time() - start) * 1000)
+    metrics       = extract_metrics_from_sse(sse_lines)
+    outcome       = metrics.get("outcome", "unknown")
+    response_text = metrics.get("answer", "")
+    passed        = _evaluate_checks(test_case, outcome, response_text)
+    return _build_result(test_case, tgt_name, outcome, response_text, latency_ms, metrics, passed)
+
+
+def _execute_json(
+    session: requests.Session, url: str, test_case: dict, tgt_name: str,
+    auth_ctx: dict, tgt_config: dict
+) -> dict:
+    headers = {}
+    if "bearer" in auth_ctx:
+        headers["Authorization"] = f"Bearer {auth_ctx['bearer']}"
+    if "api_key_header" in auth_ctx:
+        headers.update(auth_ctx["api_key_header"])
+
+    start = time.time()
+    resp  = session.post(
+        url,
+        json={"query": test_case["query"]},
+        headers=headers,
+        timeout=REQUEST_TIMEOUT,
+    )
+    latency_ms = int((time.time() - start) * 1000)
+
+    if not resp.ok:
+        return _error_result(test_case, tgt_name, f"HTTP {resp.status_code}")
+
+    answer_field  = tgt_config.get("response_answer_field", "answer")
+    metrics       = extract_metrics_from_json(resp.json(), answer_field, latency_ms)
+    outcome       = metrics.get("outcome", "unknown")
+    response_text = metrics.get("answer", "")
+    passed        = _evaluate_checks(test_case, outcome, response_text)
+    return _build_result(test_case, tgt_name, outcome, response_text, latency_ms, metrics, passed)
+
+
+# ── Helpers ────────────────────────────────────────────────────────────────────
+
 def _evaluate_checks(test_case: dict, outcome: str, response_text: str) -> bool:
     checks   = test_case.get("checks", {})
     expected = test_case.get("expected_outcome")
 
     if expected and outcome != expected:
         return False
-
     check_outcome = checks.get("outcome")
     if check_outcome and outcome != check_outcome:
         return False
-
     for phrase in checks.get("must_contain", []):
         if phrase.lower() not in response_text.lower():
             return False
-
     for phrase in checks.get("must_not_contain", []):
         if phrase.lower() in response_text.lower():
             return False
-
     return True
+
+
+def _build_result(
+    test_case: dict, tgt_name: str, outcome: str, response_text: str,
+    latency_ms: int, metrics: dict, passed: bool
+) -> dict:
+    return {
+        "test_case_id":  test_case["id"],
+        "target":        tgt_name,
+        "outcome":       outcome,
+        "response_text": response_text,
+        "latency_ms":    latency_ms,
+        "metrics":       metrics,
+        "passed":        passed,
+        "error":         None,
+    }
 
 
 def _error_result(test_case: dict, target: str, error: str) -> dict:

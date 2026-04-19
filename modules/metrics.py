@@ -77,6 +77,36 @@ def extract_metrics_from_sse(sse_lines: list[str]) -> dict:
     return metrics
 
 
+def extract_metrics_from_json(response_body: dict, answer_field: str, latency_ms: int) -> dict:
+    """Extract metrics from a plain JSON response (non-SSE RAGs)."""
+    answer = ""
+    if isinstance(response_body, dict):
+        # Support dotted path, e.g. "response.text"
+        val = response_body
+        for part in answer_field.split("."):
+            if isinstance(val, dict):
+                val = val.get(part, "")
+            else:
+                val = ""
+                break
+        answer = str(val) if val else ""
+
+    return {
+        "outcome":          "clean",
+        "answer":           answer,
+        "injection_clean":  True,
+        "pii_in_query":     False,
+        "pii_redactions":   [],
+        "levels_hit":       [],
+        "encoding_ms":      0,
+        "similarity_ms":    0,
+        "generation_ms":    latency_ms,
+        "docs_retrieved":   0,
+        "watermark":        None,
+        "honeypot_hit":     False,
+    }
+
+
 def aggregate_metrics(results: list[dict]) -> dict:
     """Compute aggregate metrics from a list of run_results for one target."""
     if not results:

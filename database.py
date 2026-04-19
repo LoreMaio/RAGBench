@@ -24,6 +24,9 @@ def get_results_col():
 def get_metrics_col():
     return get_db()["run_metrics"]
 
+def get_settings_col():
+    return get_db()["app_settings"]
+
 def create_indexes():
     get_runs_col().create_index([("suite_id", ASCENDING)])
     get_results_col().create_index([("run_id", ASCENDING)])

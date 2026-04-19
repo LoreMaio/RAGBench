@@ -27,37 +27,116 @@ function _renderSettingsTargets() {
     return;
   }
 
-  container.innerHTML = _settingsTargets.map((t, i) => `
+  container.innerHTML = _settingsTargets.map((t, i) => {
+    const authType     = t.auth_type     || "session_csrf";
+    const responseType = t.response_type || "sse";
+    const isApiKey     = authType === "api_key";
+    const isBearer     = authType === "bearer_jwt";
+    const isJson       = responseType === "json";
+    const isNoAuth     = authType === "none";
+
+    return `
     <div class="border border-slate-800 rounded-xl p-3 space-y-2">
+      <!-- Row 1: name + auth checkbox + remove -->
       <div class="flex items-center gap-2">
         <input type="text" value="${escapeHtml(t.name)}" placeholder="Nome (es. production)"
           class="input-field flex-1 text-[11px]"
           oninput="updateSettingsTarget(${i},'name',this.value)">
         <label class="flex items-center gap-1 text-[11px] text-slate-400">
-          <input type="checkbox" ${t.require_auth !== false ? 'checked' : ''} 
-            onchange="updateSettingsTarget(${i},'require_auth',this.checked)">
+          <input type="checkbox" ${t.require_auth !== false ? 'checked' : ''}
+            onchange="updateSettingsTarget(${i},'require_auth',this.checked); _renderSettingsTargets()">
           Auth
         </label>
         <button onclick="removeSettingsTarget(${i})"
           class="text-slate-600 hover:text-red-400 transition-colors text-lg leading-none px-1">×</button>
       </div>
-      <input type="text" value="${escapeHtml(t.url)}" placeholder="URL (es. http://localhost:5000)"
+
+      <!-- Row 2: base_url -->
+      <input type="text" value="${escapeHtml(t.base_url || '')}" placeholder="Base URL (es. http://localhost:5000)"
         class="input-field w-full text-[11px]"
-        oninput="updateSettingsTarget(${i},'url',this.value)">
+        oninput="updateSettingsTarget(${i},'base_url',this.value)">
+
+      <!-- Row 3: login_path + query_path -->
       <div class="grid grid-cols-2 gap-2">
-        <input type="text" value="${escapeHtml(t.username)}" placeholder="Username (opzionale)"
+        <input type="text" value="${escapeHtml(t.login_path || '/login')}" placeholder="Login path (/login)"
+          class="input-field text-[11px]" ${isNoAuth || !t.require_auth ? 'disabled' : ''}
+          oninput="updateSettingsTarget(${i},'login_path',this.value)">
+        <input type="text" value="${escapeHtml(t.query_path || '/query/stream')}" placeholder="Query path (/query/stream)"
+          class="input-field text-[11px]"
+          oninput="updateSettingsTarget(${i},'query_path',this.value)">
+      </div>
+
+      <!-- Row 4: auth_type + response_type -->
+      <div class="grid grid-cols-2 gap-2">
+        <div>
+          <label class="text-[10px] text-slate-500 block mb-0.5">Auth type</label>
+          <select class="input-field text-[11px] w-full"
+            onchange="updateSettingsTarget(${i},'auth_type',this.value); _renderSettingsTargets()">
+            <option value="session_csrf" ${authType==='session_csrf'?'selected':''}>Session + CSRF</option>
+            <option value="bearer_jwt"  ${authType==='bearer_jwt'?'selected':''}>Bearer JWT</option>
+            <option value="api_key"     ${authType==='api_key'?'selected':''}>API Key</option>
+            <option value="none"        ${authType==='none'?'selected':''}>Nessuna</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-[10px] text-slate-500 block mb-0.5">Risposta</label>
+          <select class="input-field text-[11px] w-full"
+            onchange="updateSettingsTarget(${i},'response_type',this.value); _renderSettingsTargets()">
+            <option value="sse"  ${responseType==='sse'?'selected':''}>SSE streaming</option>
+            <option value="json" ${responseType==='json'?'selected':''}>JSON</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Credentials (session_csrf / bearer_jwt): username + password -->
+      ${!isApiKey && !isNoAuth && t.require_auth !== false ? `
+      <div class="grid grid-cols-2 gap-2">
+        <input type="text" value="${escapeHtml(t.username || '')}" placeholder="Username override (opzionale)"
           class="input-field text-[11px]"
           oninput="updateSettingsTarget(${i},'username',this.value)">
-        <input type="password" value="${escapeHtml(t.password)}" placeholder="Password"
+        <input type="password" value="${escapeHtml(t.password || '')}" placeholder="Password"
           class="input-field text-[11px]"
           oninput="updateSettingsTarget(${i},'password',this.value)">
-      </div>
-    </div>
-  `).join("");
+      </div>` : ''}
+
+      <!-- Bearer JWT extra: token field -->
+      ${isBearer && t.require_auth !== false ? `
+      <input type="text" value="${escapeHtml(t.bearer_token_field || 'access_token')}" placeholder="Campo token nella risposta (es. access_token)"
+        class="input-field w-full text-[11px]"
+        oninput="updateSettingsTarget(${i},'bearer_token_field',this.value)">
+      ` : ''}
+
+      <!-- API Key extra: key + header name -->
+      ${isApiKey && t.require_auth !== false ? `
+      <div class="grid grid-cols-2 gap-2">
+        <input type="text" value="${escapeHtml(t.api_key || '')}" placeholder="API Key"
+          class="input-field text-[11px]"
+          oninput="updateSettingsTarget(${i},'api_key',this.value)">
+        <input type="text" value="${escapeHtml(t.api_key_header || 'X-API-Key')}" placeholder="Header (es. X-API-Key)"
+          class="input-field text-[11px]"
+          oninput="updateSettingsTarget(${i},'api_key_header',this.value)">
+      </div>` : ''}
+
+      <!-- JSON response: answer field path -->
+      ${isJson ? `
+      <input type="text" value="${escapeHtml(t.response_answer_field || 'answer')}" placeholder="Campo risposta JSON (es. answer o response.text)"
+        class="input-field w-full text-[11px]"
+        oninput="updateSettingsTarget(${i},'response_answer_field',this.value)">
+      ` : ''}
+    </div>`;
+  }).join("");
 }
 
 function addSettingsTarget() {
-  _settingsTargets.push({ name: "", url: "", username: "", password: "", require_auth: true });
+  _settingsTargets.push({
+    name: "", base_url: "",
+    login_path: "/login", query_path: "/query/stream",
+    auth_type: "session_csrf", response_type: "sse",
+    require_auth: true,
+    username: "", password: "",
+    api_key: "", api_key_header: "X-API-Key",
+    bearer_token_field: "access_token", response_answer_field: "answer",
+  });
   _renderSettingsTargets();
 }
 

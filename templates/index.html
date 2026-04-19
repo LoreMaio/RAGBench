@@ -154,6 +154,16 @@
               <label class="text-[10px] text-slate-500 block mb-1">Nome run</label>
               <input id="run-name" type="text" placeholder="es. Security Test #1" class="input-field w-full text-[11px]">
             </div>
+            <div>
+              <label class="text-[10px] text-slate-500 block mb-1">Utente globale <span class="text-slate-600">(sovrascrive credentials_role)</span></label>
+              <select id="run-override-role" class="input-field w-full text-[11px]">
+                <option value="">— usa ruolo del test case —</option>
+                <option value="guest">guest</option>
+                <option value="internal">internal</option>
+                <option value="analyst">analyst</option>
+                <option value="admin">admin</option>
+              </select>
+            </div>
 
             <!-- Targets list -->
             <div>
@@ -304,7 +314,7 @@
 
         <div class="glass rounded-2xl p-5 max-w-2xl">
           <div class="flex items-center justify-between mb-4">
-            <p class="text-xs text-slate-400 uppercase tracking-widest font-mono">Target AstroRAG</p>
+            <p class="text-xs text-slate-400 uppercase tracking-widest font-mono">Target RAG</p>
             <button onclick="addSettingsTarget()" class="text-[11px] text-blue-400 hover:text-blue-300 transition-colors">+ Aggiungi target</button>
           </div>
 
