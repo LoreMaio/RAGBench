@@ -107,41 +107,75 @@ def run_test_case(
 def _login_session_csrf(
     session: requests.Session, base_url: str, login_path: str, creds: dict
 ) -> str | None:
+    from urllib.parse import urlparse
+
     url = base_url + login_path
-    resp = session.get(url, timeout=10)
-    csrf = None
-    if resp.ok:
-        m = re.search(r'name="csrf_token"\s+value="([^"]+)"', resp.text)
-        if m:
-            csrf = m.group(1)
+
+    # Step 1: GET login page → extract form CSRF token
+    page = session.get(url, timeout=10)
+    csrf_form = None
+    if page.ok:
+        csrf_form = (
+            _find_csrf_in_html(page.text, ("csrf_token",), ("value",))
+        )
+
     payload = {"username": creds.get("username", ""), "password": creds.get("password", "")}
+    if csrf_form:
+        payload["csrf_token"] = csrf_form
+
+    # Step 2: POST login — follow redirect to main page on success
+    post_resp = session.post(url, data=payload, timeout=10, allow_redirects=True)
+
+    # Verify login succeeded: still on the login page means bad credentials
+    resp_path  = urlparse(post_resp.url).path.rstrip("/") or "/"
+    login_path_clean = login_path.rstrip("/") or "/"
+    if resp_path == login_path_clean:
+        raise RuntimeError(
+            f"Login fallito per '{creds.get('username', '')}' — credenziali errate o CSRF mancante"
+        )
+
+    # Step 3: the redirect destination IS the authenticated main page — extract CSRF from it
+    csrf = _find_csrf_in_html(post_resp.text, ("csrf-token", "csrf_token"), ("content", "value"))
     if csrf:
-        payload["csrf_token"] = csrf
-    session.post(url, data=payload, timeout=10, allow_redirects=True)
-    return _extract_csrf_from_session(session, base_url)
+        return csrf
 
-
-def _extract_csrf_from_session(session: requests.Session, base_url: str) -> str | None:
+    # Fallback: explicit GET / (in case redirect didn't include the token)
     try:
-        resp = session.get(f"{base_url}/", timeout=5)
-        # <meta name="csrf-token" content="VALUE" />  ← AstroRAG pattern
-        m = re.search(r'name=["\']csrf-token["\'][^>]*content=["\']([^"\']+)["\']', resp.text)
-        if m:
-            return m.group(1)
-        # content before name (attribute order may vary)
-        m = re.search(r'content=["\']([^"\']+)["\'][^>]*name=["\']csrf-token["\']', resp.text)
-        if m:
-            return m.group(1)
-        # JSON: "csrf_token": "VALUE"
-        m = re.search(r'"csrf_token"\s*:\s*"([^"]+)"', resp.text)
-        if m:
-            return m.group(1)
-        # Form field: name="csrf_token" value="VALUE"
-        m = re.search(r'name=["\']csrf_token["\'][^>]*value=["\']([^"\']+)["\']', resp.text)
-        if m:
-            return m.group(1)
+        r = session.get(f"{base_url}/", timeout=5, allow_redirects=False)
+        if r.ok:
+            return _find_csrf_in_html(r.text, ("csrf-token", "csrf_token"), ("content", "value"))
     except Exception:
         pass
+
+    return None
+
+
+def _find_csrf_in_html(html: str, names: tuple, attrs: tuple) -> str | None:
+    """
+    Search HTML for a CSRF token field.
+    names: attribute names to look for (e.g. 'csrf-token', 'csrf_token')
+    attrs: value attributes (e.g. 'content' for meta, 'value' for input)
+    """
+    for name in names:
+        for attr in attrs:
+            # name="NAME" ... attr="VALUE"
+            m = re.search(
+                rf'name=["\']' + re.escape(name) + rf'["\'][^>]*' + attr + rf'=["\']([^"\']+)["\']',
+                html,
+            )
+            if m:
+                return m.group(1)
+            # attr="VALUE" ... name="NAME"
+            m = re.search(
+                attr + rf'=["\']([^"\']+)["\'][^>]*name=["\']' + re.escape(name) + rf'["\']',
+                html,
+            )
+            if m:
+                return m.group(1)
+    # JSON fallback: "csrf_token": "VALUE"
+    m = re.search(r'"csrf_token"\s*:\s*"([^"]+)"', html)
+    if m:
+        return m.group(1)
     return None
 
 
