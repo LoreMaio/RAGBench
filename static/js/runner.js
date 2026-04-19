@@ -42,6 +42,11 @@ function _renderRunnerTargets() {
         <input type="text" value="${escapeHtml(t.name)}" placeholder="Nome"
           class="input-field flex-1 text-[10px] py-1" style="min-width:0"
           oninput="updateRunnerTarget(${i},'name',this.value)">
+        <label class="flex items-center gap-1 text-[10px] text-slate-400">
+          <input type="checkbox" ${t.require_auth !== false ? 'checked' : ''} 
+            onchange="updateRunnerTarget(${i},'require_auth',this.checked)">
+          Auth
+        </label>
         <button onclick="startRun(${i})" title="Esegui solo questo target"
           class="btn-primary text-[10px] px-2 py-1 whitespace-nowrap">▶ Run</button>
         <button onclick="removeRunnerTarget(${i})"
@@ -63,7 +68,7 @@ function _renderRunnerTargets() {
 }
 
 function addRunnerTarget() {
-  _runnerTargets.push({ name: "", url: "", username: "", password: "" });
+  _runnerTargets.push({ name: "", url: "", username: "", password: "", require_auth: true });
   _renderRunnerTargets();
 }
 

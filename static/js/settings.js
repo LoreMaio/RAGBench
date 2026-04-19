@@ -33,6 +33,11 @@ function _renderSettingsTargets() {
         <input type="text" value="${escapeHtml(t.name)}" placeholder="Nome (es. production)"
           class="input-field flex-1 text-[11px]"
           oninput="updateSettingsTarget(${i},'name',this.value)">
+        <label class="flex items-center gap-1 text-[11px] text-slate-400">
+          <input type="checkbox" ${t.require_auth !== false ? 'checked' : ''} 
+            onchange="updateSettingsTarget(${i},'require_auth',this.checked)">
+          Auth
+        </label>
         <button onclick="removeSettingsTarget(${i})"
           class="text-slate-600 hover:text-red-400 transition-colors text-lg leading-none px-1">×</button>
       </div>
@@ -52,7 +57,7 @@ function _renderSettingsTargets() {
 }
 
 function addSettingsTarget() {
-  _settingsTargets.push({ name: "", url: "", username: "", password: "" });
+  _settingsTargets.push({ name: "", url: "", username: "", password: "", require_auth: true });
   _renderSettingsTargets();
 }
 

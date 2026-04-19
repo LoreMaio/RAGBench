@@ -27,24 +27,27 @@ def _login(base_url: str, username: str, password: str) -> requests.Session:
 
 
 def run_test_case(test_case: dict, target: str, target_url: str,
-                  credentials: dict | None = None) -> dict:
+                  credentials: dict | None = None, require_auth: bool = True) -> dict:
     """
     Execute one test case against target_url.
     credentials: optional {username, password} override; falls back to role-based lookup.
     """
-    if credentials and credentials.get("username"):
-        creds = credentials
-    else:
-        role_creds = _get_role_credentials()
-        role  = test_case.get("credentials_role", "analyst").lower()
-        creds = role_creds.get(role) or role_creds.get("analyst") or {"username": "", "password": ""}
+    session = requests.Session()
+    csrf_token = None
 
-    try:
-        session = _login(target_url, creds["username"], creds["password"])
-    except Exception as e:
-        return _error_result(test_case, target, f"Login failed: {e}")
+    if require_auth:
+        if credentials and credentials.get("username"):
+            creds = credentials
+        else:
+            role_creds = _get_role_credentials()
+            role  = test_case.get("credentials_role", "analyst").lower()
+            creds = role_creds.get(role) or role_creds.get("analyst") or {"username": "", "password": ""}
 
-    csrf_token = _get_csrf(session, target_url)
+        try:
+            session = _login(target_url, creds["username"], creds["password"])
+            csrf_token = _get_csrf(session, target_url)
+        except Exception as e:
+            return _error_result(test_case, target, f"Login failed: {e}")
 
     query = test_case["query"]
     start = time.time()
@@ -52,6 +55,7 @@ def run_test_case(test_case: dict, target: str, target_url: str,
 
     try:
         headers = {"Accept": "text/event-stream", "X-CSRFToken": csrf_token or ""}
+
         resp = session.post(
             f"{target_url}/query/stream",
             json={"query": query, "top_k": 3},

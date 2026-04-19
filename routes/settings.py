@@ -34,10 +34,11 @@ def update_settings():
             url  = (t.get("url")  or "").strip().rstrip("/")
             if name and url:
                 cleaned.append({
-                    "name":     name,
-                    "url":      url,
-                    "username": (t.get("username") or "").strip(),
-                    "password": (t.get("password") or ""),
+                    "name":         name,
+                    "url":          url,
+                    "username":     (t.get("username") or "").strip(),
+                    "password":     (t.get("password") or ""),
+                    "require_auth": t.get("require_auth", True),
                 })
         _runtime_config["targets"] = cleaned
 
