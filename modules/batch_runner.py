@@ -50,45 +50,6 @@ def get_progress_events(run_id: str, from_idx: int = 0) -> tuple[list, bool]:
         return state["events"][from_idx:], state["done"]
 
 
-def _build_session_pool(
-    targets: list,
-    test_cases: list,
-    override_role: str | None,
-    role_credentials: dict,
-    run_id: str,
-) -> dict:
-    """
-    Pre-authenticate one session per (target_name, role) combination needed.
-    Returns { (tgt_name, role): (session, auth_ctx) | None }.
-    None means auth failed for that pair.
-    """
-    pool: dict = {}
-
-    for tgt in targets:
-        tgt_name = tgt["name"]
-
-        # Collect all roles this target will need during the run
-        if override_role:
-            roles_needed = {override_role.lower()}
-        else:
-            roles_needed = {
-                tc.get("credentials_role", "analyst").lower()
-                for tc in test_cases
-            }
-
-        for role in sorted(roles_needed):
-            key = (tgt_name, role)
-            try:
-                session, auth_ctx = establish_auth_session(tgt, role, role_credentials)
-                pool[key] = (session, auth_ctx)
-                _emit(run_id, {"type": "auth_ok", "target": tgt_name, "role": role})
-            except Exception as e:
-                pool[key] = None
-                _emit(run_id, {"type": "auth_error", "target": tgt_name, "role": role, "error": str(e)})
-
-    return pool
-
-
 def _execute_run(run_id: str, suite_id: str, config: dict):
     results_col = db.get_results_col()
     metrics_col = db.get_metrics_col()
@@ -107,41 +68,61 @@ def _execute_run(run_id: str, suite_id: str, config: dict):
 
     _emit(run_id, {"type": "start", "total": total, "suite": suite.get("name", "")})
 
-    # ── Login once per (target, role) — avoids rate-limit issues ──────────────
     from routes.settings import get_role_credentials
     role_credentials = get_role_credentials()
-    session_pool = _build_session_pool(targets, test_cases, override_role, role_credentials, run_id)
+
+    # Group test cases by role so we login once per (target, role) sequentially —
+    # avoids concurrent session conflicts on servers that invalidate older sessions
+    # when a new login arrives.
+    if override_role:
+        roles_order = [override_role.lower()]
+        by_role: dict[str, list] = {override_role.lower(): test_cases}
+    else:
+        by_role = {}
+        for tc in test_cases:
+            role = tc.get("credentials_role", "analyst").lower()
+            by_role.setdefault(role, []).append(tc)
+        roles_order = list(by_role.keys())
 
     all_results: dict[str, list] = {}
 
-    for tc in test_cases:
+    for role in roles_order:
+        role_tcs = by_role[role]
         for tgt in targets:
             tgt_name = tgt["name"]
-            role     = (override_role or tc.get("credentials_role", "analyst")).lower()
-            pre_auth = session_pool.get((tgt_name, role))
 
-            _emit(run_id, {
-                "type": "progress", "test": tc["name"],
-                "target": tgt_name, "done": done, "total": total,
-            })
+            # Authenticate fresh for this (role, target) — previous role's session
+            # is no longer used, so no concurrent session conflict.
+            try:
+                pre_auth = establish_auth_session(tgt, role, role_credentials)
+                _emit(run_id, {"type": "auth_ok", "target": tgt_name, "role": role})
+            except Exception as e:
+                _emit(run_id, {"type": "auth_error", "target": tgt_name, "role": role, "error": str(e)})
+                pre_auth = None
 
-            result = run_test_case(tc, tgt_name, tgt, override_role=override_role, pre_auth=pre_auth)
-            result["run_id"] = ObjectId(run_id)
-            results_col.insert_one(result)
-            all_results.setdefault(tgt_name, []).append(result)
+            for tc in role_tcs:
+                _emit(run_id, {
+                    "type": "progress", "test": tc["name"],
+                    "target": tgt_name, "done": done, "total": total,
+                })
 
-            done += 1
-            _emit(run_id, {
-                "type":    "result",
-                "test":    tc["name"],
-                "target":  tgt_name,
-                "outcome": result["outcome"],
-                "passed":  result["passed"],
-                "latency": result["latency_ms"],
-                "error":   result.get("error"),
-                "done":    done,
-                "total":   total,
-            })
+                result = run_test_case(tc, tgt_name, tgt, override_role=override_role, pre_auth=pre_auth)
+                result["run_id"] = ObjectId(run_id)
+                results_col.insert_one(result)
+                all_results.setdefault(tgt_name, []).append(result)
+
+                done += 1
+                _emit(run_id, {
+                    "type":    "result",
+                    "test":    tc["name"],
+                    "target":  tgt_name,
+                    "outcome": result["outcome"],
+                    "passed":  result["passed"],
+                    "latency": result["latency_ms"],
+                    "error":   result.get("error"),
+                    "done":    done,
+                    "total":   total,
+                })
 
     for target_name, results in all_results.items():
         agg = aggregate_metrics(results)
