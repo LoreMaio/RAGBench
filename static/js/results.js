@@ -175,7 +175,7 @@ function _renderComparison(compData) {
     return;
   }
 
-  tbody.innerHTML = rows.map(row => {
+  tbody.innerHTML = rows.map((row, idx) => {
     const targetCells = targets.map(t => {
       const tr = row.targets?.[t] || {};
       const cls = tr.passed ? "text-green-400" : "text-red-400";
@@ -197,8 +197,19 @@ function _renderComparison(compData) {
       latencyCell = `<span class="${cls}">${delta > 0 ? "+" : ""}${delta}ms</span>`;
     }
 
+    const expandCells = targets.map(t => {
+      const tr = row.targets?.[t] || {};
+      const text = tr.response_text || "";
+      return `
+        <td colspan="1" class="pb-3 pr-3 align-top">
+          <div class="text-[10px] text-slate-500 mb-1">${escapeHtml(t)}</div>
+          <div class="text-[10px] text-slate-300 whitespace-pre-wrap bg-slate-800/60 rounded p-2 max-h-40 overflow-y-auto">${text ? escapeHtml(text) : '<span class="text-slate-600 italic">nessuna risposta</span>'}</div>
+        </td>`;
+    }).join("");
+
     return `
-      <tr class="border-b border-slate-800/50 hover:bg-slate-800/20 transition-colors">
+      <tr class="border-b border-slate-800/50 hover:bg-slate-800/20 transition-colors cursor-pointer"
+          onclick="document.getElementById('expand-${idx}').classList.toggle('hidden')">
         <td class="py-2 pr-3 text-slate-300 max-w-xs">
           <div class="truncate font-bold">${escapeHtml(row.test_name)}</div>
           <div class="text-slate-600 truncate text-[9px]">${escapeHtml(row.query)}</div>
@@ -206,6 +217,12 @@ function _renderComparison(compData) {
         <td class="py-2 pr-3"><span class="outcome-${row.expected_outcome}">${row.expected_outcome}</span></td>
         ${targetCells}
         <td class="py-2">${latencyCell}</td>
+      </tr>
+      <tr id="expand-${idx}" class="hidden border-b border-slate-800/30 bg-slate-900/40">
+        <td class="py-2 pr-3 align-top text-[9px] text-slate-600 italic">risposta LLM</td>
+        <td></td>
+        ${expandCells}
+        <td></td>
       </tr>`;
   }).join("");
 }

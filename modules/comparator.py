@@ -29,10 +29,11 @@ def build_comparison(suite: dict, by_target: dict[str, list], target_names: list
         for t_name in target_names:
             r = target_maps.get(t_name, {}).get(tc_id, {})
             target_results[t_name] = {
-                "outcome":    r.get("outcome", "—"),
-                "passed":     r.get("passed", False),
-                "latency_ms": r.get("latency_ms", 0),
-                "error":      r.get("error"),
+                "outcome":       r.get("outcome", "—"),
+                "passed":        r.get("passed", False),
+                "latency_ms":    r.get("latency_ms", 0),
+                "error":         r.get("error"),
+                "response_text": r.get("response_text", ""),
             }
 
         sec = target_results.get("secure", {})
