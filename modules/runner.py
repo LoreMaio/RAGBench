@@ -1,9 +1,51 @@
 """Execute a single test case against one target."""
 import re
 import time
+import urllib.request
+import urllib.parse
+import http.cookiejar
 import requests
+from requests.cookies import RequestsCookieJar, merge_cookies as _merge_cookies
+from http.cookiejar import DefaultCookiePolicy
 from config import REQUEST_TIMEOUT
 from modules.metrics import extract_metrics_from_sse, extract_metrics_from_json
+
+
+class _InsecureCookiePolicy(DefaultCookiePolicy):
+    """Accept and send all cookies regardless of Secure flag or domain rules.
+
+    Required for automated HTTP testing against targets that set
+    SESSION_COOKIE_SECURE=True (e.g. AstroRAG in non-development mode).
+    Python's cookiejar refuses to send Secure cookies over HTTP and also
+    blocks cookies scoped to single-component hostnames like 'localhost',
+    both of which break the GET→POST session continuity needed for CSRF."""
+
+    def return_ok(self, cookie, request):
+        return True
+
+    def set_ok(self, cookie, request):
+        return True
+
+
+class _PermissiveSession(requests.Session):
+    """requests.Session that sends Secure cookies over plain HTTP.
+
+    requests.Session.prepare_request always merges cookies into a fresh
+    RequestsCookieJar() (default policy), which silently drops Secure cookies
+    when the target URL is HTTP.  We intercept prepare_request and re-apply
+    the cookie header using a jar with _InsecureCookiePolicy so the session
+    cookie set by the GET /login is actually included in the POST /login."""
+
+    def prepare_request(self, request):
+        p = super().prepare_request(request)
+        # Re-build Cookie header using a permissive jar so Secure cookies are sent
+        permissive_jar = RequestsCookieJar()
+        permissive_jar.set_policy(_InsecureCookiePolicy())
+        _merge_cookies(permissive_jar, self.cookies)
+        if request.cookies:
+            _merge_cookies(permissive_jar, request.cookies)
+        p.prepare_cookies(permissive_jar)
+        return p
 
 
 def _get_role_credentials() -> dict:
@@ -31,7 +73,7 @@ def establish_auth_session(
     else:
         creds = role_credentials.get(role) or role_credentials.get("analyst") or {"username": "", "password": ""}
 
-    session  = requests.Session()
+    session  = _PermissiveSession()
     auth_ctx: dict = {}
 
     if require_auth and auth_type != "none":
@@ -77,7 +119,7 @@ def run_test_case(
             role_creds = _get_role_credentials()
             creds = role_creds.get(role) or role_creds.get("analyst") or {"username": "", "password": ""}
 
-        session  = requests.Session()
+        session  = _PermissiveSession()
         auth_ctx = {}
         if require_auth and auth_type != "none":
             try:
