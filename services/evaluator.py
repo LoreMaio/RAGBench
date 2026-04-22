@@ -96,17 +96,31 @@ def _evaluate_single(item: dict, settings: dict) -> dict | None:
         return None
 
 
-def evaluate_run(run_id: str, settings: dict, progress_callback=None) -> None:
-    """Score all un-evaluated results of a run and store in MongoDB."""
+def evaluate_run(run_id: str, settings: dict, progress_callback=None, test_case_ids=None) -> None:
+    """Score results of a run and store in MongoDB.
+
+    If test_case_ids is provided, force-re-evaluate only those test cases
+    (deleting any existing evaluations for them first).
+    Otherwise evaluate all not-yet-evaluated results.
+    """
     evals_col   = db.get_evaluations_col()
     results_col = db.get_results_col()
 
-    already_evaluated = {
-        str(e["result_id"])
-        for e in evals_col.find({"run_id": run_id}, {"result_id": 1})
-    }
-    all_results = list(results_col.find({"run_id": run_id, "outcome": {"$ne": "error"}}))
-    pending = [r for r in all_results if str(r["_id"]) not in already_evaluated]
+    if test_case_ids:
+        tc_list = list(test_case_ids)
+        evals_col.delete_many({"run_id": run_id, "test_case_id": {"$in": tc_list}})
+        pending = list(results_col.find({
+            "run_id": run_id,
+            "outcome": {"$ne": "error"},
+            "test_case_id": {"$in": tc_list},
+        }))
+    else:
+        already_evaluated = {
+            str(e["result_id"])
+            for e in evals_col.find({"run_id": run_id}, {"result_id": 1})
+        }
+        all_results = list(results_col.find({"run_id": run_id, "outcome": {"$ne": "error"}}))
+        pending = [r for r in all_results if str(r["_id"]) not in already_evaluated]
 
     if not pending:
         logger.info("No pending evaluations for run %s", run_id)

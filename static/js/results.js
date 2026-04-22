@@ -3,6 +3,8 @@ let _latencyChart  = null;
 let _outcomesChart = null;
 let _currentResultsRunId = null;
 let _evalSse = null;
+let _comparisonData = null;
+let _evalIndex = {};
 
 async function initResults() {
   const sel = document.getElementById("results-run-select");
@@ -27,6 +29,8 @@ async function loadRunResults(runId) {
     content.classList.add("hidden");
     empty.classList.remove("hidden");
     if (evalBtn) evalBtn.classList.add("hidden");
+    _comparisonData = null;
+    _evalIndex = {};
     return;
   }
 
@@ -40,13 +44,13 @@ async function loadRunResults(runId) {
       API.get(`/api/results/${runId}`),
     ]);
 
-    // Build evaluation index: {test_case_id_target: scores}
-    const evalIndex = {};
+    _evalIndex = {};
     for (const r of rawResults) {
       if (r.evaluation) {
-        evalIndex[`${r.test_case_id}_${r.target}`] = r.evaluation;
+        _evalIndex[`${r.test_case_id}_${r.target}`] = r.evaluation;
       }
     }
+    _comparisonData = compData;
 
     content.classList.remove("hidden");
     empty.classList.add("hidden");
@@ -54,57 +58,147 @@ async function loadRunResults(runId) {
     _renderMetricCards(metrics);
     _renderLatencyChart(metrics);
     _renderOutcomesChart(metrics);
-    _renderComparison(compData, evalIndex);
+    _renderComparison(compData, _evalIndex);
   } catch (e) {
     toast(e.message, false);
   }
 }
 
-// ── LLM Evaluation ────────────────────────────────────────────────────────────
+// ── Evaluation selection modal ─────────────────────────────────────────────────
 
-async function startEvaluation() {
+function openEvalModal() {
   if (!_currentResultsRunId) { toast("Seleziona un run", false); return; }
+  if (!_comparisonData || !_comparisonData.rows?.length) {
+    toast("Carica prima i risultati del run", false);
+    return;
+  }
 
+  const list    = document.getElementById("eval-select-list");
+  const targets = _comparisonData.targets || [];
+
+  list.innerHTML = _comparisonData.rows.map(row => {
+    const tcId = row.test_id;
+    const evalledTargets = targets.filter(t => _evalIndex[`${tcId}_${t}`]);
+    const allEvalled  = targets.length > 0 && evalledTargets.length === targets.length;
+    const partEvalled = evalledTargets.length > 0 && !allEvalled;
+
+    const badge = allEvalled
+      ? '<span class="text-[9px] text-green-500 shrink-0">✓ valutato</span>'
+      : partEvalled
+      ? `<span class="text-[9px] text-amber-500 shrink-0">~ ${evalledTargets.length}/${targets.length}</span>`
+      : '<span class="text-[9px] text-slate-600 shrink-0">pendente</span>';
+
+    return `
+      <label class="flex items-start gap-2 hover:bg-slate-800/40 rounded p-1.5 cursor-pointer">
+        <input type="checkbox" class="eval-case-check mt-0.5 accent-cyan-500" value="${escapeHtml(tcId)}" ${!allEvalled ? "checked" : ""} onchange="updateEvalCount()">
+        <span class="flex-1 min-w-0">
+          <span class="text-[10px] text-slate-300 font-medium block truncate">${escapeHtml(row.test_name)}</span>
+          <span class="text-[9px] text-slate-600 block truncate">${escapeHtml(row.query)}</span>
+        </span>
+        ${badge}
+      </label>`;
+  }).join("");
+
+  updateEvalCount();
+  document.getElementById("modal-evaluate").classList.remove("hidden");
+}
+
+function updateEvalCount() {
+  const n = document.querySelectorAll(".eval-case-check:checked").length;
+  document.getElementById("eval-select-count").textContent = `${n} selezionati`;
+  const btn = document.getElementById("btn-confirm-eval");
+  if (btn) btn.disabled = n === 0;
+}
+
+function selectAllEval(state) {
+  document.querySelectorAll(".eval-case-check").forEach(cb => { cb.checked = state; });
+  updateEvalCount();
+}
+
+function selectPendingEval() {
+  const targets = _comparisonData?.targets || [];
+  document.querySelectorAll(".eval-case-check").forEach(cb => {
+    const tcId = cb.value;
+    const allEvalled = targets.length > 0 && targets.every(t => _evalIndex[`${tcId}_${t}`]);
+    cb.checked = !allEvalled;
+  });
+  updateEvalCount();
+}
+
+function confirmEvaluation() {
+  const selected = [...document.querySelectorAll(".eval-case-check:checked")].map(cb => cb.value);
+  if (!selected.length) { toast("Seleziona almeno un test", false); return; }
+  closeModal("modal-evaluate");
+  _runEvaluation(selected);
+}
+
+// ── LLM Evaluation execution ───────────────────────────────────────────────────
+
+function _addEvalLog(msg, cls = "text-slate-400") {
+  const log = document.getElementById("eval-log");
+  if (!log) return;
+  log.classList.remove("hidden");
+  const p = document.createElement("p");
+  p.className = cls;
+  p.textContent = msg;
+  log.appendChild(p);
+  log.scrollTop = log.scrollHeight;
+}
+
+async function _runEvaluation(testCaseIds) {
   const wrap = document.getElementById("eval-progress-wrap");
   const bar  = document.getElementById("eval-progress-bar");
   const pct  = document.getElementById("eval-progress-pct");
   const lbl  = document.getElementById("eval-progress-label");
+  const log  = document.getElementById("eval-log");
 
   wrap.classList.remove("hidden");
-  bar.style.width = "0%";
+  if (log) { log.innerHTML = ""; log.classList.add("hidden"); }
+  bar.style.width = "5%";
   pct.textContent = "0%";
   lbl.textContent = "Avvio valutazione…";
 
   try {
-    await API.post(`/api/runs/${_currentResultsRunId}/evaluate`, {});
+    await API.post(`/api/runs/${_currentResultsRunId}/evaluate`, { test_case_ids: testCaseIds });
   } catch (e) {
     toast(e.message, false);
+    _addEvalLog(`✗ ${e.message}`, "text-red-400");
+    bar.style.width = "0%";
     return;
   }
 
+  _addEvalLog(`⏳ Valutazione avviata su ${testCaseIds.length} test case…`);
+
   if (_evalSse) _evalSse.close();
   _evalSse = new EventSource(`/api/runs/${_currentResultsRunId}/evaluate/progress`);
+
   _evalSse.onmessage = ev => {
     const data = JSON.parse(ev.data);
     if (data.type === "progress") {
       const p = data.total > 0 ? Math.round((data.done / data.total) * 100) : 0;
       bar.style.width = `${p}%`;
       pct.textContent = `${p}%`;
-      lbl.textContent = data.query ? `Valutazione: "${data.query}"` : "";
+      lbl.textContent = data.query ? `"${data.query}"` : "";
+      _addEvalLog(`⏳ (${data.done}/${data.total}) ${data.query || ""}`, "text-slate-500");
     } else if (data.type === "done") {
       bar.style.width = "100%";
       pct.textContent = "100%";
       lbl.textContent = "Valutazione completata.";
+      _addEvalLog("✓ Valutazione completata", "text-cyan-400");
       _evalSse.close();
       toast("Valutazione completata");
       loadRunResults(_currentResultsRunId);
     }
   };
+
   _evalSse.onerror = () => {
     _evalSse.close();
+    _addEvalLog("✗ Connessione SSE persa", "text-red-400");
     toast("Errore durante la valutazione", false);
   };
 }
+
+// ── Metric cards ───────────────────────────────────────────────────────────────
 
 function _renderMetricCards(metrics) {
   const cards = document.getElementById("metric-cards");
@@ -181,7 +275,6 @@ function _renderOutcomesChart(metrics) {
   const ctx = document.getElementById("chart-outcomes");
   if (_outcomesChart) { _outcomesChart.destroy(); _outcomesChart = null; }
 
-  // Use first target's distribution
   const firstTarget = Object.keys(metrics)[0];
   const dist = metrics[firstTarget]?.outcome_distribution || {};
   const outcomes = Object.keys(dist);
@@ -214,6 +307,8 @@ function _renderOutcomesChart(metrics) {
   });
 }
 
+// ── Comparison table ───────────────────────────────────────────────────────────
+
 function _evalBadge(score, label) {
   if (score === undefined || score === null) return "";
   const cls = score >= 80 ? "text-green-400 border-green-800" : score >= 50 ? "text-amber-400 border-amber-800" : "text-red-400 border-red-800";
@@ -221,11 +316,9 @@ function _evalBadge(score, label) {
 }
 
 function _renderComparison(compData, evalIndex = {}) {
-  // compData = {targets: [...], rows: [...]}
   const targets = compData.targets || [];
   const rows    = compData.rows    || [];
 
-  // Update table headers dynamically
   const table = document.getElementById("comparison-table");
   if (!table) return;
 
@@ -255,7 +348,6 @@ function _renderComparison(compData, evalIndex = {}) {
         </td>`;
     }).join("");
 
-    // Show latency delta only if 2 targets
     let latencyCell = "—";
     if (targets.length >= 2) {
       const l0 = row.targets?.[targets[0]]?.latency_ms || 0;

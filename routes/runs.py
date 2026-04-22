@@ -91,6 +91,9 @@ def start_evaluate(run_id):
     except Exception:
         return jsonify({"error": "run non trovato o ID non valido"}), 404
 
+    payload = request.get_json(force=True) or {}
+    test_case_ids = payload.get("test_case_ids") or None
+
     settings = get_runtime_config().get("llm_settings", {})
 
     _eval_progress[run_id] = []
@@ -104,7 +107,7 @@ def start_evaluate(run_id):
             return True
 
         try:
-            evaluate_run(run_id, settings, progress_callback=progress_cb)
+            evaluate_run(run_id, settings, progress_callback=progress_cb, test_case_ids=test_case_ids)
         finally:
             _eval_done.add(run_id)
 

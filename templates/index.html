@@ -281,14 +281,27 @@
         <div class="flex items-center justify-between mb-6">
           <div>
             <h1 class="text-base font-bold text-slate-200">Risultati</h1>
-            <p class="text-[11px] text-slate-500 mt-0.5">Analisi metriche e confronto secure vs base</p>
+            <p class="text-[11px] text-slate-500 mt-0.5">Analisi metriche e confronto</p>
           </div>
           <div class="flex items-center gap-2">
-            <button id="btn-evaluate" onclick="startEvaluation()" class="btn-secondary text-[11px] px-3 py-1.5 hidden">✦ Valuta con AI</button>
+            <button id="btn-evaluate" onclick="openEvalModal()" class="btn-secondary text-[11px] px-3 py-1.5 hidden">✦ Valuta con AI</button>
             <select id="results-run-select" onchange="loadRunResults(this.value)" class="input-field text-[11px] w-56">
               <option value="">— seleziona run —</option>
             </select>
           </div>
+        </div>
+
+        <!-- Evaluation progress bar (shown while evaluation runs) -->
+        <div id="eval-progress-wrap" class="glass rounded-2xl p-3 mb-4 hidden">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-[10px] text-slate-400">Valutazione LLM in corso…</span>
+            <span id="eval-progress-pct" class="text-[10px] text-cyan-400">0%</span>
+          </div>
+          <div class="h-1.5 bg-slate-800 rounded-full overflow-hidden mb-1">
+            <div id="eval-progress-bar" class="h-full bg-cyan-500 transition-all" style="width:0%"></div>
+          </div>
+          <p id="eval-progress-label" class="text-[10px] text-slate-500 mt-1 truncate mb-1"></p>
+          <div id="eval-log" class="text-[9px] font-mono max-h-24 overflow-y-auto space-y-0.5 bg-slate-900/60 rounded p-2 hidden"></div>
         </div>
 
         <div id="results-content" class="hidden">
@@ -326,20 +339,30 @@
           </div>
         </div>
 
-        <!-- Evaluation progress bar (hidden until evaluation starts) -->
-        <div id="eval-progress-wrap" class="glass rounded-2xl p-3 mb-4 hidden">
-          <div class="flex items-center justify-between mb-1">
-            <span class="text-[10px] text-slate-400">Valutazione LLM in corso…</span>
-            <span id="eval-progress-pct" class="text-[10px] text-cyan-400">0%</span>
-          </div>
-          <div class="h-1.5 bg-slate-800 rounded-full overflow-hidden">
-            <div id="eval-progress-bar" class="h-full bg-cyan-500 transition-all" style="width:0%"></div>
-          </div>
-          <p id="eval-progress-label" class="text-[10px] text-slate-500 mt-1 truncate"></p>
-        </div>
-
         <div id="results-empty" class="text-center py-16 text-slate-600 text-[11px]">
           Seleziona un run per vedere i risultati
+        </div>
+
+        <!-- Evaluation selection modal -->
+        <div id="modal-evaluate" class="modal-overlay hidden">
+          <div class="glass rounded-2xl p-5 w-[540px] border border-slate-700/60">
+            <p class="text-sm font-bold mb-3 text-slate-200">Seleziona Test da Valutare</p>
+            <div id="eval-select-list" class="space-y-0.5 max-h-64 overflow-y-auto border border-slate-800 rounded-lg p-2 mb-3">
+              <p class="text-[10px] text-slate-600 italic">Nessun test caricato</p>
+            </div>
+            <div class="flex items-center justify-between mb-4">
+              <div class="flex gap-3">
+                <button onclick="selectAllEval(true)" class="text-[10px] text-cyan-400 hover:text-cyan-300 transition-colors">Tutti</button>
+                <button onclick="selectAllEval(false)" class="text-[10px] text-slate-500 hover:text-slate-300 transition-colors">Nessuno</button>
+                <button onclick="selectPendingEval()" class="text-[10px] text-blue-400 hover:text-blue-300 transition-colors">Solo pendenti</button>
+              </div>
+              <span id="eval-select-count" class="text-[10px] text-slate-500">0 selezionati</span>
+            </div>
+            <div class="flex gap-2 justify-end">
+              <button onclick="closeModal('modal-evaluate')" class="btn-secondary text-[11px] px-3 py-1.5">Annulla</button>
+              <button onclick="confirmEvaluation()" id="btn-confirm-eval" class="btn-primary text-[11px] px-3 py-1.5">▶ Avvia valutazione</button>
+            </div>
+          </div>
         </div>
       </div>
 

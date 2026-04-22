@@ -62,6 +62,7 @@ class GeminiClient:
             "generationConfig": {
                 "temperature": temperature,
                 "maxOutputTokens": 4096,
+                "thinkingConfig": {"thinkingBudget": 0},
             },
         }
         with httpx.Client(timeout=300) as client:
