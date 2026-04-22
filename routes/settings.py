@@ -136,6 +136,20 @@ def _persist_settings() -> None:
         print(f"[settings] Impossibile salvare settings nel DB: {e}")
 
 
+@settings_bp.post("/test-llm")
+def test_llm():
+    """Make a minimal LLM call to verify connectivity."""
+    from services.llm_client import get_llm_client
+    llm_settings = _runtime_config.get("llm_settings", _LLM_DEFAULTS)
+    try:
+        client = get_llm_client(llm_settings, role="default")
+        result = client.generate("Rispondi solo con 'ok'.", temperature=0.0)
+        return jsonify({"ok": True, "response": result[:200]})
+    except Exception as exc:
+        import traceback
+        return jsonify({"ok": False, "error": str(exc), "detail": traceback.format_exc()[-600:]}), 500
+
+
 def get_runtime_config() -> dict:
     return dict(_runtime_config)
 

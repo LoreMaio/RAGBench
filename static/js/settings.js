@@ -288,6 +288,27 @@ function _renderLlmSettings() {
   `;
 }
 
+async function testLlmConnection() {
+  const msg = document.getElementById("llm-test-msg");
+  msg.className = "text-[11px] text-slate-400";
+  msg.textContent = "Test in corso…";
+  msg.classList.remove("hidden");
+  try {
+    const res = await API.post("/api/settings/test-llm", {});
+    if (res.ok) {
+      msg.className = "text-[11px] text-green-400";
+      msg.textContent = `✓ OK — risposta: "${(res.response || "").slice(0, 60)}"`;
+    } else {
+      msg.className = "text-[11px] text-red-400";
+      msg.textContent = `✗ ${res.error}`;
+      console.error("LLM test detail:", res.detail);
+    }
+  } catch (e) {
+    msg.className = "text-[11px] text-red-400";
+    msg.textContent = `✗ ${e.message}`;
+  }
+}
+
 async function saveLlmSettings() {
   const msg = document.getElementById("llm-msg");
   try {

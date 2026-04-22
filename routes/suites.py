@@ -108,6 +108,7 @@ def generate_suite():
             existing_queries: list[str] = []
             total_steps = len(docs) * len(categories)
             step = 0
+            errors = []
 
             for doc in docs:
                 for cat in categories:
@@ -116,7 +117,7 @@ def generate_suite():
                         "type": "progress",
                         "done": step,
                         "total": total_steps,
-                        "label": f"{doc['filename']} / {CATEGORIES.get(cat, {}).get('label', cat)}",
+                        "label": f"{doc['filename']} → {CATEGORIES.get(cat, {}).get('label', cat)}",
                     })
                     try:
                         cases = generate_test_cases(
@@ -129,8 +130,22 @@ def generate_suite():
                         )
                         existing_queries.extend(c["query"] for c in cases)
                         all_cases.extend(cases)
+                        _gen_progress[job_id].append({
+                            "type": "log",
+                            "message": f"✓ {doc['filename']} / {cat}: {len(cases)} test generati",
+                        })
                     except Exception as exc:
-                        _gen_progress[job_id].append({"type": "warning", "message": str(exc)})
+                        msg = str(exc)
+                        errors.append(msg)
+                        _gen_progress[job_id].append({"type": "warning", "message": msg})
+
+            if not all_cases:
+                err_detail = (" Errori: " + " | ".join(errors)) if errors else ""
+                _gen_progress[job_id].append({
+                    "type": "error",
+                    "message": f"Nessun test case generato.{err_detail}",
+                })
+                return
 
             suite_doc = new_suite(suite_name, f"Suite generata via LLM da {len(docs)} documento/i", "custom")
             suite_doc["test_cases"] = all_cases
@@ -141,7 +156,9 @@ def generate_suite():
                 "count":    len(all_cases),
             })
         except Exception as exc:
-            _gen_progress[job_id].append({"type": "error", "message": str(exc)})
+            import traceback
+            _gen_progress[job_id].append({"type": "error", "message": f"{exc}\n{traceback.format_exc()[-400:]}"})
+
         finally:
             _gen_done.add(job_id)
 

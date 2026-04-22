@@ -205,9 +205,20 @@ async function startGenerateSuite() {
   const wrap = document.getElementById("gen-progress-wrap");
   const bar  = document.getElementById("gen-progress-bar");
   const lbl  = document.getElementById("gen-progress-label");
+  const log  = document.getElementById("gen-log");
   wrap.classList.remove("hidden");
-  bar.style.width = "0%";
+  log.classList.remove("hidden");
+  log.innerHTML = "";
+  bar.style.width = "5%";
   lbl.textContent = "Avvio generazione…";
+
+  const _addGenLog = (msg, cls = "text-slate-400") => {
+    const p = document.createElement("p");
+    p.className = cls;
+    p.textContent = msg;
+    log.appendChild(p);
+    log.scrollTop = log.scrollHeight;
+  };
 
   try {
     const res = await API.post("/api/suites/generate", {
@@ -219,33 +230,47 @@ async function startGenerateSuite() {
     _genSse = new EventSource(`/api/suites/generate/${jobId}/progress`);
     _genSse.onmessage = ev => {
       const data = JSON.parse(ev.data);
+
       if (data.type === "progress") {
-        const pct = data.total > 0 ? Math.round((data.done / data.total) * 100) : 0;
+        const pct = data.total > 0 ? Math.round((data.done / data.total) * 100) : 10;
         bar.style.width = `${pct}%`;
-        lbl.textContent = `${data.label || ""}`;
+        lbl.textContent = data.label || "";
+        _addGenLog(`⏳ ${data.label} (${data.done}/${data.total})…`);
+
+      } else if (data.type === "log") {
+        _addGenLog(data.message, "text-green-400");
+
       } else if (data.type === "warning") {
-        lbl.textContent = `Avviso: ${data.message}`;
+        _addGenLog(`⚠ ${data.message}`, "text-amber-400");
+        lbl.textContent = `Avviso — vedi log`;
+
       } else if (data.type === "error") {
-        toast(data.message, false);
-        lbl.textContent = `Errore: ${data.message}`;
+        _addGenLog(`✗ ERRORE: ${data.message}`, "text-red-400");
+        lbl.textContent = "Generazione fallita — vedi log sopra";
+        bar.style.width = "0%";
         document.getElementById("btn-generate").disabled = false;
         _genSse.close();
+        // NON chiude il modal — l'utente vede il log
+
       } else if (data.type === "done") {
         bar.style.width = "100%";
-        lbl.textContent = `Generati ${data.count} test case.`;
-        toast(`Suite "${name}" creata con ${data.count} test case!`);
+        lbl.textContent = `Completato: ${data.count} test case generati`;
+        _addGenLog(`✓ Suite creata con ${data.count} test case`, "text-cyan-400");
         _genSse.close();
-        closeModal("modal-generate");
-        loadSuites();
+        setTimeout(() => {
+          closeModal("modal-generate");
+          loadSuites();
+        }, 1200);
       }
     };
     _genSse.onerror = () => {
       _genSse.close();
       document.getElementById("btn-generate").disabled = false;
-      toast("Connessione persa durante la generazione", false);
+      _addGenLog("✗ Connessione SSE persa", "text-red-400");
     };
   } catch (e) {
     toast(e.message, false);
+    _addGenLog(`✗ ${e.message}`, "text-red-400");
     document.getElementById("btn-generate").disabled = false;
   }
 }
