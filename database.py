@@ -27,8 +27,16 @@ def get_metrics_col():
 def get_settings_col():
     return get_db()["app_settings"]
 
+def get_knowledge_col():
+    return get_db()["knowledge_docs"]
+
+def get_evaluations_col():
+    return get_db()["evaluations"]
+
 def create_indexes():
     get_runs_col().create_index([("suite_id", ASCENDING)])
     get_results_col().create_index([("run_id", ASCENDING)])
     get_results_col().create_index([("run_id", ASCENDING), ("target", ASCENDING)])
     get_metrics_col().create_index([("run_id", ASCENDING)])
+    get_evaluations_col().create_index([("run_id", ASCENDING)])
+    get_evaluations_col().create_index([("result_id", ASCENDING)])

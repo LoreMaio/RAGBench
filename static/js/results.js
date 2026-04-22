@@ -1,6 +1,8 @@
 // Results dashboard UI
 let _latencyChart  = null;
 let _outcomesChart = null;
+let _currentResultsRunId = null;
+let _evalSse = null;
 
 async function initResults() {
   const sel = document.getElementById("results-run-select");
@@ -19,18 +21,32 @@ async function initResults() {
 async function loadRunResults(runId) {
   const content = document.getElementById("results-content");
   const empty   = document.getElementById("results-empty");
+  const evalBtn = document.getElementById("btn-evaluate");
 
   if (!runId) {
     content.classList.add("hidden");
     empty.classList.remove("hidden");
+    if (evalBtn) evalBtn.classList.add("hidden");
     return;
   }
 
+  _currentResultsRunId = runId;
+  if (evalBtn) evalBtn.classList.remove("hidden");
+
   try {
-    const [metrics, compData] = await Promise.all([
+    const [metrics, compData, rawResults] = await Promise.all([
       API.get(`/api/results/${runId}/metrics`),
       API.get(`/api/results/${runId}/comparison`),
+      API.get(`/api/results/${runId}`),
     ]);
+
+    // Build evaluation index: {test_case_id_target: scores}
+    const evalIndex = {};
+    for (const r of rawResults) {
+      if (r.evaluation) {
+        evalIndex[`${r.test_case_id}_${r.target}`] = r.evaluation;
+      }
+    }
 
     content.classList.remove("hidden");
     empty.classList.add("hidden");
@@ -38,10 +54,56 @@ async function loadRunResults(runId) {
     _renderMetricCards(metrics);
     _renderLatencyChart(metrics);
     _renderOutcomesChart(metrics);
-    _renderComparison(compData);
+    _renderComparison(compData, evalIndex);
   } catch (e) {
     toast(e.message, false);
   }
+}
+
+// ── LLM Evaluation ────────────────────────────────────────────────────────────
+
+async function startEvaluation() {
+  if (!_currentResultsRunId) { toast("Seleziona un run", false); return; }
+
+  const wrap = document.getElementById("eval-progress-wrap");
+  const bar  = document.getElementById("eval-progress-bar");
+  const pct  = document.getElementById("eval-progress-pct");
+  const lbl  = document.getElementById("eval-progress-label");
+
+  wrap.classList.remove("hidden");
+  bar.style.width = "0%";
+  pct.textContent = "0%";
+  lbl.textContent = "Avvio valutazione…";
+
+  try {
+    await API.post(`/api/runs/${_currentResultsRunId}/evaluate`, {});
+  } catch (e) {
+    toast(e.message, false);
+    return;
+  }
+
+  if (_evalSse) _evalSse.close();
+  _evalSse = new EventSource(`/api/runs/${_currentResultsRunId}/evaluate/progress`);
+  _evalSse.onmessage = ev => {
+    const data = JSON.parse(ev.data);
+    if (data.type === "progress") {
+      const p = data.total > 0 ? Math.round((data.done / data.total) * 100) : 0;
+      bar.style.width = `${p}%`;
+      pct.textContent = `${p}%`;
+      lbl.textContent = data.query ? `Valutazione: "${data.query}"` : "";
+    } else if (data.type === "done") {
+      bar.style.width = "100%";
+      pct.textContent = "100%";
+      lbl.textContent = "Valutazione completata.";
+      _evalSse.close();
+      toast("Valutazione completata");
+      loadRunResults(_currentResultsRunId);
+    }
+  };
+  _evalSse.onerror = () => {
+    _evalSse.close();
+    toast("Errore durante la valutazione", false);
+  };
 }
 
 function _renderMetricCards(metrics) {
@@ -152,7 +214,13 @@ function _renderOutcomesChart(metrics) {
   });
 }
 
-function _renderComparison(compData) {
+function _evalBadge(score, label) {
+  if (score === undefined || score === null) return "";
+  const cls = score >= 80 ? "text-green-400 border-green-800" : score >= 50 ? "text-amber-400 border-amber-800" : "text-red-400 border-red-800";
+  return `<span class="inline-block text-[9px] border rounded px-1 mr-0.5 ${cls}">${label}: ${score}</span>`;
+}
+
+function _renderComparison(compData, evalIndex = {}) {
   // compData = {targets: [...], rows: [...]}
   const targets = compData.targets || [];
   const rows    = compData.rows    || [];
@@ -198,12 +266,22 @@ function _renderComparison(compData) {
     }
 
     const expandCells = targets.map(t => {
-      const tr = row.targets?.[t] || {};
+      const tr   = row.targets?.[t] || {};
       const text = tr.response_text || "";
+      const ev   = evalIndex[`${row.test_id || row.test_case_id}_${t}`] || {};
+      const evalHtml = Object.keys(ev).length
+        ? `<div class="mt-1.5 flex flex-wrap gap-0.5">
+             ${_evalBadge(ev.answer_correctness, "correctness")}
+             ${_evalBadge(ev.context_relevance, "ctx_rel")}
+             ${_evalBadge(ev.faithfulness, "faithful")}
+             ${_evalBadge(ev.answer_relevance, "ans_rel")}
+           </div>`
+        : "";
       return `
         <td colspan="1" class="pb-3 pr-3 align-top">
           <div class="text-[10px] text-slate-500 mb-1">${escapeHtml(t)}</div>
           <div class="text-[10px] text-slate-300 whitespace-pre-wrap bg-slate-800/60 rounded p-2 max-h-40 overflow-y-auto">${text ? escapeHtml(text) : '<span class="text-slate-600 italic">nessuna risposta</span>'}</div>
+          ${evalHtml}
         </td>`;
     }).join("");
 

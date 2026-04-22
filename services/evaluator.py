@@ -1,0 +1,161 @@
+"""LLM-as-judge evaluator — 4 metrics (0-100) per test result."""
+from __future__ import annotations
+
+import json
+import logging
+import re
+import time
+from datetime import datetime, timezone
+
+import database as db
+from services.llm_client import get_llm_client
+
+logger = logging.getLogger(__name__)
+
+_EVAL_PROMPT = """You are an expert evaluator for RAG (Retrieval-Augmented Generation) systems.
+
+Evaluate the generated answer using the four metrics below and return ONLY valid JSON.
+
+QUERY:
+{query}
+
+EXPECTED ANSWER:
+{expected_answer}
+
+GENERATED ANSWER:
+{generated_answer}
+
+RETRIEVED CONTEXTS:
+{contexts}
+
+Scoring range: integer 0-100 for each metric.
+
+- answer_correctness: factual alignment with the expected answer.
+- context_relevance: how useful the retrieved contexts are for answering the query.
+- faithfulness: whether the answer is grounded in the provided contexts (no hallucinations).
+- answer_relevance: directness and pertinence of the answer to the user query.
+
+Return ONLY this JSON object, no text before or after:
+{{"answer_correctness": 0, "context_relevance": 0, "faithfulness": 0, "answer_relevance": 0}}
+"""
+
+
+def _extract_json(text: str) -> dict | None:
+    text = text.strip()
+    text = re.sub(r"^```(?:json)?\s*", "", text)
+    text = re.sub(r"\s*```$", "", text)
+    for match in re.findall(r"\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}", text, re.DOTALL):
+        try:
+            value = json.loads(match)
+            if isinstance(value, dict):
+                return value
+        except json.JSONDecodeError:
+            continue
+    return None
+
+
+def _evaluate_single(item: dict, settings: dict) -> dict | None:
+    contexts = item.get("retrieved_contexts") or []
+    if isinstance(contexts, str):
+        try:
+            contexts = json.loads(contexts)
+        except Exception:
+            contexts = [contexts]
+    contexts_text = "\n".join(str(c) for c in contexts) if contexts else "No contexts retrieved"
+
+    expected_answer = item.get("expected_answer") or ""
+    if not expected_answer:
+        must_contain = item.get("must_contain") or []
+        if must_contain:
+            expected_answer = "; ".join(must_contain)
+
+    prompt = _EVAL_PROMPT.format(
+        query=item.get("query", ""),
+        expected_answer=expected_answer,
+        generated_answer=item.get("response_text", ""),
+        contexts=contexts_text,
+    )
+
+    temperature = float(settings.get("eval_temperature", "0.2"))
+    client = get_llm_client(settings, role="evaluator")
+
+    try:
+        raw = client.generate(prompt, temperature=temperature)
+        parsed = _extract_json(raw)
+        if not parsed:
+            logger.warning("Could not parse evaluation JSON: %s", raw[:200])
+            return None
+        return {
+            "answer_correctness": max(0, min(100, int(parsed.get("answer_correctness", 0)))),
+            "context_relevance":  max(0, min(100, int(parsed.get("context_relevance", 0)))),
+            "faithfulness":       max(0, min(100, int(parsed.get("faithfulness", 0)))),
+            "answer_relevance":   max(0, min(100, int(parsed.get("answer_relevance", 0)))),
+        }
+    except Exception as exc:
+        logger.error("Evaluation error: %s", exc)
+        return None
+
+
+def evaluate_run(run_id: str, settings: dict, progress_callback=None) -> None:
+    """Score all un-evaluated results of a run and store in MongoDB."""
+    evals_col   = db.get_evaluations_col()
+    results_col = db.get_results_col()
+
+    already_evaluated = {
+        str(e["result_id"])
+        for e in evals_col.find({"run_id": run_id}, {"result_id": 1})
+    }
+    all_results = list(results_col.find({"run_id": run_id, "outcome": {"$ne": "error"}}))
+    pending = [r for r in all_results if str(r["_id"]) not in already_evaluated]
+
+    if not pending:
+        logger.info("No pending evaluations for run %s", run_id)
+        return
+
+    provider = settings.get("llm_provider", "ollama")
+    evaluator_model = (
+        settings.get("evaluator_model", "").strip()
+        or (settings.get("google_model") if provider == "google" else settings.get("ollama_model", ""))
+    )
+
+    logger.info("Evaluating run %s: %d items", run_id, len(pending))
+    total = len(pending)
+
+    for i, row in enumerate(pending):
+        item = dict(row)
+        item["result_id"] = str(row["_id"])
+
+        suite_case = db.get_suites_col().find_one(
+            {"test_cases.id": item.get("test_case_id")},
+            {"test_cases.$": 1},
+        )
+        if suite_case and suite_case.get("test_cases"):
+            tc = suite_case["test_cases"][0]
+            item.setdefault("expected_answer", tc.get("expected_answer", ""))
+            item.setdefault("must_contain", tc.get("checks", {}).get("must_contain", []))
+
+        score = _evaluate_single(item, settings)
+        if score is None:
+            continue
+
+        evals_col.insert_one({
+            "run_id":             run_id,
+            "result_id":          str(row["_id"]),
+            "test_case_id":       item.get("test_case_id"),
+            "target":             item.get("target"),
+            "evaluator_model":    evaluator_model,
+            "answer_correctness": score["answer_correctness"],
+            "context_relevance":  score["context_relevance"],
+            "faithfulness":       score["faithfulness"],
+            "answer_relevance":   score["answer_relevance"],
+            "created_at":         datetime.now(timezone.utc),
+        })
+
+        if progress_callback:
+            if progress_callback(i + 1, total, item.get("query", "")[:80]) is False:
+                return
+
+        if provider == "google":
+            time.sleep(0.5)
+
+    logger.info("Evaluation complete for run %s", run_id)

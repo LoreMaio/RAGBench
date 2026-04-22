@@ -105,8 +105,9 @@ async function openSuite(id) {
 }
 
 function openAddCase() {
-  ["case-name","case-query","case-must-not","case-tags"].forEach(id => {
-    document.getElementById(id).value = "";
+  ["case-name","case-query","case-must-not","case-tags","case-expected-answer"].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = "";
   });
   document.getElementById("case-outcome").value = "clean";
   document.getElementById("case-role").value    = "analyst";
@@ -132,6 +133,8 @@ async function saveCase() {
   const checks = {};
   if (mustNot.length) checks.must_not_contain = mustNot;
 
+  const expectedAnswer = (document.getElementById("case-expected-answer")?.value || "").trim();
+
   try {
     await API.post(`/api/suites/${_currentSuiteId}/cases`, {
       name,
@@ -141,6 +144,7 @@ async function saveCase() {
       targets,
       checks,
       tags,
+      expected_answer: expectedAnswer,
     });
     closeModal("modal-case");
     toast("Test case aggiunto");
@@ -155,6 +159,95 @@ async function deleteCase(caseId) {
     toast("Test case eliminato");
     openSuite(_currentSuiteId);
   } catch (e) { toast(e.message, false); }
+}
+
+// ── AI generation ────────────────────────────────────────────────────────────
+
+async function openGenerateSuite() {
+  // Populate document list from KB
+  const docsEl = document.getElementById("gen-docs-list");
+  docsEl.innerHTML = '<p class="text-[10px] text-slate-600 italic">Caricamento…</p>';
+  document.getElementById("gen-suite-name").value = "";
+  document.getElementById("gen-progress-wrap").classList.add("hidden");
+  document.getElementById("gen-progress-bar").style.width = "0%";
+  document.getElementById("gen-progress-label").textContent = "";
+  document.getElementById("btn-generate").disabled = false;
+
+  try {
+    const docs = await API.get("/api/knowledge");
+    if (!docs.length) {
+      docsEl.innerHTML = '<p class="text-[10px] text-red-400">Nessun documento. Carica prima qualcosa nella Knowledge Base.</p>';
+    } else {
+      docsEl.innerHTML = docs.map(d => `
+        <label class="flex items-center gap-2 text-[11px] cursor-pointer">
+          <input type="checkbox" class="gen-doc-check accent-cyan-500" value="${d._id}" checked>
+          <span class="truncate">${escapeHtml(d.filename || d.name)}</span>
+        </label>`).join("");
+    }
+  } catch {
+    docsEl.innerHTML = '<p class="text-[10px] text-red-400">Errore nel caricare i documenti.</p>';
+  }
+  document.getElementById("modal-generate").classList.remove("hidden");
+}
+
+let _genSse = null;
+
+async function startGenerateSuite() {
+  const name = document.getElementById("gen-suite-name").value.trim() || "Suite Generata AI";
+  const docIds = [...document.querySelectorAll(".gen-doc-check:checked")].map(el => el.value);
+  const categories = [...document.querySelectorAll("#gen-categories input:checked")].map(el => el.value);
+  const nPerCat = parseInt(document.getElementById("gen-n-per-cat").value) || 5;
+
+  if (!docIds.length)    { toast("Seleziona almeno un documento", false); return; }
+  if (!categories.length){ toast("Seleziona almeno una categoria", false); return; }
+
+  document.getElementById("btn-generate").disabled = true;
+  const wrap = document.getElementById("gen-progress-wrap");
+  const bar  = document.getElementById("gen-progress-bar");
+  const lbl  = document.getElementById("gen-progress-label");
+  wrap.classList.remove("hidden");
+  bar.style.width = "0%";
+  lbl.textContent = "Avvio generazione…";
+
+  try {
+    const res = await API.post("/api/suites/generate", {
+      suite_name: name, doc_ids: docIds, categories, n_per_category: nPerCat,
+    });
+    const jobId = res.job_id;
+
+    if (_genSse) _genSse.close();
+    _genSse = new EventSource(`/api/suites/generate/${jobId}/progress`);
+    _genSse.onmessage = ev => {
+      const data = JSON.parse(ev.data);
+      if (data.type === "progress") {
+        const pct = data.total > 0 ? Math.round((data.done / data.total) * 100) : 0;
+        bar.style.width = `${pct}%`;
+        lbl.textContent = `${data.label || ""}`;
+      } else if (data.type === "warning") {
+        lbl.textContent = `Avviso: ${data.message}`;
+      } else if (data.type === "error") {
+        toast(data.message, false);
+        lbl.textContent = `Errore: ${data.message}`;
+        document.getElementById("btn-generate").disabled = false;
+        _genSse.close();
+      } else if (data.type === "done") {
+        bar.style.width = "100%";
+        lbl.textContent = `Generati ${data.count} test case.`;
+        toast(`Suite "${name}" creata con ${data.count} test case!`);
+        _genSse.close();
+        closeModal("modal-generate");
+        loadSuites();
+      }
+    };
+    _genSse.onerror = () => {
+      _genSse.close();
+      document.getElementById("btn-generate").disabled = false;
+      toast("Connessione persa durante la generazione", false);
+    };
+  } catch (e) {
+    toast(e.message, false);
+    document.getElementById("btn-generate").disabled = false;
+  }
 }
 
 async function importYaml(event) {

@@ -1,9 +1,22 @@
 """Read/update runtime configuration (targets + role credentials)."""
 from flask import Blueprint, request, jsonify
+import config as _cfg
 
 settings_bp = Blueprint("settings", __name__, url_prefix="/api/settings")
 
 _DEFAULT_ROLES = ["guest", "internal", "analyst", "admin"]
+
+_LLM_DEFAULTS = {
+    "llm_provider":       _cfg.LLM_PROVIDER,
+    "ollama_base_url":    _cfg.OLLAMA_BASE_URL,
+    "ollama_model":       _cfg.OLLAMA_MODEL,
+    "google_api_key":     _cfg.GOOGLE_API_KEY,
+    "google_model":       _cfg.GOOGLE_MODEL,
+    "gemini_url":         _cfg.GEMINI_URL,
+    "question_gen_model": _cfg.QUESTION_GEN_MODEL,
+    "evaluator_model":    _cfg.EVALUATOR_MODEL,
+    "eval_temperature":   _cfg.EVAL_TEMPERATURE,
+}
 
 _runtime_config = {
     "targets": [],
@@ -11,6 +24,7 @@ _runtime_config = {
         role: {"username": "", "password": ""}
         for role in _DEFAULT_ROLES
     },
+    "llm_settings": dict(_LLM_DEFAULTS),
 }
 
 
@@ -34,6 +48,7 @@ def get_settings():
     return jsonify({
         "targets":          targets,
         "role_credentials": _runtime_config["role_credentials"],
+        "llm_settings":     _runtime_config.get("llm_settings", _LLM_DEFAULTS),
     })
 
 
@@ -77,6 +92,20 @@ def update_settings():
                 "password": (creds.get("password") or ""),
             }
 
+    if "llm_settings" in payload:
+        llm = payload["llm_settings"]
+        _runtime_config["llm_settings"] = {
+            "llm_provider":       llm.get("llm_provider", "ollama"),
+            "ollama_base_url":    llm.get("ollama_base_url", "http://localhost:11434").strip(),
+            "ollama_model":       llm.get("ollama_model", "llama3.2").strip(),
+            "google_api_key":     llm.get("google_api_key", "").strip(),
+            "google_model":       llm.get("google_model", "gemini-2.0-flash").strip(),
+            "gemini_url":         llm.get("gemini_url", "").strip(),
+            "question_gen_model": llm.get("question_gen_model", "").strip(),
+            "evaluator_model":    llm.get("evaluator_model", "").strip(),
+            "eval_temperature":   str(llm.get("eval_temperature", "0.2")).strip(),
+        }
+
     _persist_settings()
     return jsonify({"ok": True})
 
@@ -92,6 +121,8 @@ def load_settings_from_db() -> None:
             _runtime_config["targets"] = doc["targets"]
         if "role_credentials" in doc:
             _runtime_config["role_credentials"].update(doc["role_credentials"])
+        if "llm_settings" in doc:
+            _runtime_config["llm_settings"].update(doc["llm_settings"])
     except Exception as e:
         print(f"[settings] Impossibile caricare settings dal DB: {e}")
 

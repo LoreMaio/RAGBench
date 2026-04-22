@@ -20,6 +20,7 @@ def new_test_case(
     targets: list = None,
     checks: dict = None,
     tags: list = None,
+    expected_answer: str = "",
 ) -> dict:
     return {
         "id":               str(uuid.uuid4()),
@@ -30,4 +31,5 @@ def new_test_case(
         "targets":          targets or ["secure", "base"],
         "checks":           checks or {},
         "tags":             tags or [],
+        "expected_answer":  expected_answer,
     }

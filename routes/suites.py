@@ -1,10 +1,14 @@
 """CRUD for test suites and test cases."""
 import os
+import threading
 import yaml
 from bson import ObjectId
 from flask import Blueprint, request, jsonify
 import database as db
 from models.suite import new_suite, new_test_case
+
+_gen_progress: dict[str, list] = {}
+_gen_done: set[str] = set()
 
 _SUITES_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "test_suites")
 
@@ -62,6 +66,111 @@ def delete_suite(suite_id):
 
 # ── Test cases ────────────────────────────────────────────────────────────────
 
+@suites_bp.post("/generate")
+def generate_suite():
+    """Generate a suite of test cases from knowledge base documents using an LLM."""
+    import json as _json
+    from routes.settings import get_runtime_config
+    from services.question_gen import generate_test_cases, CATEGORIES
+
+    payload      = request.get_json(force=True) or {}
+    suite_name   = payload.get("suite_name", "Suite Generata").strip() or "Suite Generata"
+    doc_ids      = payload.get("doc_ids", [])
+    categories   = payload.get("categories", ["functional"])
+    n_per_cat    = int(payload.get("n_per_category", 5))
+
+    if not doc_ids:
+        return jsonify({"error": "Seleziona almeno un documento dalla knowledge base"}), 400
+    if not categories:
+        return jsonify({"error": "Seleziona almeno una categoria"}), 400
+
+    settings = get_runtime_config().get("llm_settings", {})
+    job_id   = str(__import__("uuid").uuid4())
+    _gen_progress[job_id] = []
+    _gen_done.discard(job_id)
+
+    def _run():
+        try:
+            docs = []
+            for did in doc_ids:
+                try:
+                    doc = db.get_knowledge_col().find_one({"_id": ObjectId(did)})
+                    if doc:
+                        docs.append(doc)
+                except Exception:
+                    pass
+
+            if not docs:
+                _gen_progress[job_id].append({"type": "error", "message": "Nessun documento trovato"})
+                return
+
+            all_cases = []
+            existing_queries: list[str] = []
+            total_steps = len(docs) * len(categories)
+            step = 0
+
+            for doc in docs:
+                for cat in categories:
+                    step += 1
+                    _gen_progress[job_id].append({
+                        "type": "progress",
+                        "done": step,
+                        "total": total_steps,
+                        "label": f"{doc['filename']} / {CATEGORIES.get(cat, {}).get('label', cat)}",
+                    })
+                    try:
+                        cases = generate_test_cases(
+                            content=doc["content"],
+                            source_file=doc["filename"],
+                            settings=settings,
+                            category_name=cat,
+                            n_cases=n_per_cat,
+                            existing_queries=existing_queries,
+                        )
+                        existing_queries.extend(c["query"] for c in cases)
+                        all_cases.extend(cases)
+                    except Exception as exc:
+                        _gen_progress[job_id].append({"type": "warning", "message": str(exc)})
+
+            suite_doc = new_suite(suite_name, f"Suite generata via LLM da {len(docs)} documento/i", "custom")
+            suite_doc["test_cases"] = all_cases
+            inserted = db.get_suites_col().insert_one(suite_doc)
+            _gen_progress[job_id].append({
+                "type": "done",
+                "suite_id": str(inserted.inserted_id),
+                "count":    len(all_cases),
+            })
+        except Exception as exc:
+            _gen_progress[job_id].append({"type": "error", "message": str(exc)})
+        finally:
+            _gen_done.add(job_id)
+
+    threading.Thread(target=_run, daemon=True).start()
+    return jsonify({"ok": True, "job_id": job_id}), 202
+
+
+@suites_bp.get("/generate/<job_id>/progress")
+def generate_progress(job_id):
+    """SSE stream of suite generation progress."""
+    import json as _json
+    import time as _time
+    from flask import Response as _Response
+
+    def stream():
+        sent = 0
+        while True:
+            events = _gen_progress.get(job_id, [])
+            for ev in events[sent:]:
+                yield f"data: {_json.dumps(ev)}\n\n"
+                sent += 1
+            if job_id in _gen_done and sent >= len(events):
+                break
+            _time.sleep(0.8)
+
+    return _Response(stream(), mimetype="text/event-stream",
+                     headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
 @suites_bp.post("/<suite_id>/cases")
 def add_case(suite_id):
     try:
@@ -77,6 +186,7 @@ def add_case(suite_id):
         targets          = payload.get("targets", ["secure", "base"]),
         checks           = payload.get("checks", {}),
         tags             = payload.get("tags", []),
+        expected_answer  = payload.get("expected_answer", ""),
     )
     db.get_suites_col().update_one({"_id": oid}, {"$push": {"test_cases": tc}})
     return jsonify(tc), 201

@@ -1,10 +1,14 @@
 """Start/stop/list test runs; SSE progress stream."""
 import json
+import threading
 import time
 from bson import ObjectId
 from flask import Blueprint, request, jsonify, Response
 import database as db
 from modules.batch_runner import start_run, get_progress_events
+
+_eval_progress: dict[str, list] = {}
+_eval_done: set[str] = set()
 
 runs_bp = Blueprint("runs", __name__, url_prefix="/api/runs")
 
@@ -72,6 +76,56 @@ def run_progress(run_id):
                 yield f"data: {json.dumps({'type': 'done', 'run_id': run_id})}\n\n"
                 break
             time.sleep(0.5)
+
+    return Response(generate(), mimetype="text/event-stream",
+                    headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
+
+
+@runs_bp.post("/<run_id>/evaluate")
+def start_evaluate(run_id):
+    """Kick off LLM-as-judge evaluation for a completed run."""
+    from routes.settings import get_runtime_config
+
+    try:
+        db.get_runs_col().find_one({"_id": ObjectId(run_id)}) or (_ for _ in ()).throw(Exception())
+    except Exception:
+        return jsonify({"error": "run non trovato o ID non valido"}), 404
+
+    settings = get_runtime_config().get("llm_settings", {})
+
+    _eval_progress[run_id] = []
+    _eval_done.discard(run_id)
+
+    def _run():
+        from services.evaluator import evaluate_run
+
+        def progress_cb(done, total, query):
+            _eval_progress[run_id].append({"done": done, "total": total, "query": query})
+            return True
+
+        try:
+            evaluate_run(run_id, settings, progress_callback=progress_cb)
+        finally:
+            _eval_done.add(run_id)
+
+    threading.Thread(target=_run, daemon=True).start()
+    return jsonify({"ok": True, "run_id": run_id}), 202
+
+
+@runs_bp.get("/<run_id>/evaluate/progress")
+def evaluate_progress(run_id):
+    """SSE stream of evaluation progress."""
+    def generate():
+        sent = 0
+        while True:
+            events = _eval_progress.get(run_id, [])
+            for ev in events[sent:]:
+                yield f"data: {json.dumps({'type': 'progress', **ev})}\n\n"
+                sent += 1
+            if run_id in _eval_done and sent >= len(events):
+                yield f"data: {json.dumps({'type': 'done', 'run_id': run_id})}\n\n"
+                break
+            time.sleep(0.8)
 
     return Response(generate(), mimetype="text/event-stream",
                     headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})

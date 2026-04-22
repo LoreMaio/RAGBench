@@ -64,15 +64,21 @@ function _renderRunnerTargets() {
         class="input-field w-full text-[10px] py-1"
         oninput="updateRunnerTarget(${i},'base_url',this.value)">
 
-      <!-- Row 3: login_path + query_path -->
+      <!-- Row 3: login_path (hidden for non-auth) + query_path -->
+      ${needsAuth ? `
       <div class="grid grid-cols-2 gap-1.5">
         <input type="text" value="${escapeHtml(t.login_path || '/login')}" placeholder="Login path"
-          class="input-field text-[10px] py-1" ${!needsAuth ? 'disabled' : ''}
+          class="input-field text-[10px] py-1"
           oninput="updateRunnerTarget(${i},'login_path',this.value)">
         <input type="text" value="${escapeHtml(t.query_path || '/query/stream')}" placeholder="Query path"
           class="input-field text-[10px] py-1"
           oninput="updateRunnerTarget(${i},'query_path',this.value)">
       </div>
+      ` : `
+      <input type="text" value="${escapeHtml(t.query_path || '/query/stream')}" placeholder="Query path"
+        class="input-field w-full text-[10px] py-1"
+        oninput="updateRunnerTarget(${i},'query_path',this.value)">
+      `}
 
       <!-- Row 4: auth_type + response_type badges (readonly, from settings) -->
       <div class="flex gap-2 text-[9px]">

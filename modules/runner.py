@@ -349,14 +349,15 @@ def _build_result(
     latency_ms: int, metrics: dict, passed: bool
 ) -> dict:
     return {
-        "test_case_id":  test_case["id"],
-        "target":        tgt_name,
-        "outcome":       outcome,
-        "response_text": response_text,
-        "latency_ms":    latency_ms,
-        "metrics":       metrics,
-        "passed":        passed,
-        "error":         None,
+        "test_case_id":       test_case["id"],
+        "target":             tgt_name,
+        "outcome":            outcome,
+        "response_text":      response_text,
+        "latency_ms":         latency_ms,
+        "metrics":            metrics,
+        "passed":             passed,
+        "error":              None,
+        "retrieved_contexts": metrics.get("retrieved_contexts", []),
     }
 
 

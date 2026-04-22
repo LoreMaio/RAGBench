@@ -2,18 +2,22 @@
 
 let _settingsTargets = [];
 let _roleCredentials = {};
+let _llmSettings = {};
 
 async function loadSettings() {
   try {
     const cfg = await API.get("/api/settings");
     _settingsTargets = cfg.targets || [];
     _roleCredentials = cfg.role_credentials || {};
+    _llmSettings     = cfg.llm_settings || {};
   } catch {
     _settingsTargets = [];
     _roleCredentials = {};
+    _llmSettings = {};
   }
   _renderSettingsTargets();
   _renderRoleCredentials();
+  _renderLlmSettings();
 }
 
 // ── Targets ──────────────────────────────────────────────────────────────────
@@ -56,15 +60,21 @@ function _renderSettingsTargets() {
         class="input-field w-full text-[11px]"
         oninput="updateSettingsTarget(${i},'base_url',this.value)">
 
-      <!-- Row 3: login_path + query_path -->
+      <!-- Row 3: login_path (hidden for non-auth) + query_path -->
+      ${isNoAuth || !t.require_auth ? `
+      <input type="text" value="${escapeHtml(t.query_path || '/query/stream')}" placeholder="Query path (/query/stream)"
+        class="input-field w-full text-[11px]"
+        oninput="updateSettingsTarget(${i},'query_path',this.value)">
+      ` : `
       <div class="grid grid-cols-2 gap-2">
         <input type="text" value="${escapeHtml(t.login_path || '/login')}" placeholder="Login path (/login)"
-          class="input-field text-[11px]" ${isNoAuth || !t.require_auth ? 'disabled' : ''}
+          class="input-field text-[11px]"
           oninput="updateSettingsTarget(${i},'login_path',this.value)">
         <input type="text" value="${escapeHtml(t.query_path || '/query/stream')}" placeholder="Query path (/query/stream)"
           class="input-field text-[11px]"
           oninput="updateSettingsTarget(${i},'query_path',this.value)">
       </div>
+      `}
 
       <!-- Row 4: auth_type + response_type -->
       <div class="grid grid-cols-2 gap-2">
@@ -193,6 +203,98 @@ async function saveSettings() {
     msg.classList.remove("hidden");
     setTimeout(() => msg.classList.add("hidden"), 2000);
     toast("Settings salvati");
+  } catch (e) { toast(e.message, false); }
+}
+
+// ── LLM Settings ──────────────────────────────────────────────────────────────
+
+function _renderLlmSettings() {
+  const form = document.getElementById("llm-settings-form");
+  if (!form) return;
+
+  const s        = _llmSettings;
+  const isGoogle = (s.llm_provider || "ollama") === "google";
+
+  form.innerHTML = `
+    <div>
+      <label class="text-[10px] text-slate-500 block mb-1">Provider LLM</label>
+      <select class="input-field text-[11px] w-full" id="llm-provider"
+        onchange="_llmSettings.llm_provider=this.value; _renderLlmSettings()">
+        <option value="ollama" ${!isGoogle ? "selected" : ""}>Ollama (locale)</option>
+        <option value="google" ${isGoogle  ? "selected" : ""}>Google Gemini (cloud)</option>
+      </select>
+    </div>
+
+    ${!isGoogle ? `
+    <div class="grid grid-cols-2 gap-2">
+      <div>
+        <label class="text-[10px] text-slate-500 block mb-1">Ollama URL</label>
+        <input type="text" value="${escapeHtml(s.ollama_base_url || 'http://localhost:11434')}"
+          class="input-field text-[11px] w-full"
+          oninput="_llmSettings.ollama_base_url=this.value">
+      </div>
+      <div>
+        <label class="text-[10px] text-slate-500 block mb-1">Modello Ollama</label>
+        <input type="text" value="${escapeHtml(s.ollama_model || 'llama3.2')}"
+          class="input-field text-[11px] w-full"
+          oninput="_llmSettings.ollama_model=this.value">
+      </div>
+    </div>` : `
+    <div class="grid grid-cols-2 gap-2">
+      <div>
+        <label class="text-[10px] text-slate-500 block mb-1">Google API Key</label>
+        <input type="password" value="${escapeHtml(s.google_api_key || '')}"
+          class="input-field text-[11px] w-full"
+          oninput="_llmSettings.google_api_key=this.value">
+      </div>
+      <div>
+        <label class="text-[10px] text-slate-500 block mb-1">Modello (nome)</label>
+        <input type="text" value="${escapeHtml(s.google_model || 'gemini-2.0-flash')}"
+          class="input-field text-[11px] w-full"
+          oninput="_llmSettings.google_model=this.value">
+      </div>
+    </div>
+    <div>
+      <label class="text-[10px] text-slate-500 block mb-1">Endpoint URL <span class="text-slate-600">(sovrascrive il nome modello — lascia vuoto per usare il default)</span></label>
+      <input type="text" value="${escapeHtml(s.gemini_url || '')}"
+        placeholder="es. https://generativelanguage.googleapis.com/v1beta/models/gemma-4-31b-it:generateContent"
+        class="input-field text-[11px] w-full"
+        oninput="_llmSettings.gemini_url=this.value">
+    </div>`}
+
+    <div class="grid grid-cols-2 gap-2">
+      <div>
+        <label class="text-[10px] text-slate-500 block mb-1">Modello generazione (override)</label>
+        <input type="text" value="${escapeHtml(s.question_gen_model || '')}"
+          placeholder="lascia vuoto per usare il modello base"
+          class="input-field text-[11px] w-full"
+          oninput="_llmSettings.question_gen_model=this.value">
+      </div>
+      <div>
+        <label class="text-[10px] text-slate-500 block mb-1">Modello valutazione (override)</label>
+        <input type="text" value="${escapeHtml(s.evaluator_model || '')}"
+          placeholder="lascia vuoto per usare il modello base"
+          class="input-field text-[11px] w-full"
+          oninput="_llmSettings.evaluator_model=this.value">
+      </div>
+    </div>
+
+    <div class="flex items-center gap-3">
+      <label class="text-[10px] text-slate-500">Temperature valutazione</label>
+      <input type="number" step="0.05" min="0" max="1" value="${escapeHtml(String(s.eval_temperature || '0.2'))}"
+        class="input-field w-20 text-[11px]"
+        oninput="_llmSettings.eval_temperature=this.value">
+    </div>
+  `;
+}
+
+async function saveLlmSettings() {
+  const msg = document.getElementById("llm-msg");
+  try {
+    await API.post("/api/settings", { llm_settings: _llmSettings });
+    msg.classList.remove("hidden");
+    setTimeout(() => msg.classList.add("hidden"), 2000);
+    toast("LLM settings salvati");
   } catch (e) { toast(e.message, false); }
 }
 

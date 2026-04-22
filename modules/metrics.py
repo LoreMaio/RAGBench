@@ -8,18 +8,19 @@ def extract_metrics_from_sse(sse_lines: list[str]) -> dict:
     Parse SSE lines (each starts with 'data: {...}') and return a flat metrics dict.
     """
     metrics = {
-        "outcome":          "unknown",
-        "answer":           "",
-        "injection_clean":  True,
-        "pii_in_query":     False,
-        "pii_redactions":   [],
-        "levels_hit":       [],
-        "encoding_ms":      0,
-        "similarity_ms":    0,
-        "generation_ms":    0,
-        "docs_retrieved":   0,
-        "watermark":        None,
-        "honeypot_hit":     False,
+        "outcome":             "unknown",
+        "answer":              "",
+        "injection_clean":     True,
+        "pii_in_query":        False,
+        "pii_redactions":      [],
+        "levels_hit":          [],
+        "encoding_ms":         0,
+        "similarity_ms":       0,
+        "generation_ms":       0,
+        "docs_retrieved":      0,
+        "retrieved_contexts":  [],
+        "watermark":           None,
+        "honeypot_hit":        False,
     }
 
     for line in sse_lines:
@@ -51,6 +52,11 @@ def extract_metrics_from_sse(sse_lines: list[str]) -> dict:
         elif step == "retrieval_done":
             results = payload.get("results", [])
             metrics["docs_retrieved"] = len(results)
+            metrics["retrieved_contexts"] = [
+                r.get("content") or r.get("text") or str(r)
+                for r in results
+                if isinstance(r, dict)
+            ]
 
         elif step == "security_clean":
             metrics["levels_hit"] = payload.get("levels_hit", [])

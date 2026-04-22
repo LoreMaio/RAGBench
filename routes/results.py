@@ -15,6 +15,22 @@ def get_results(run_id):
         return jsonify({"error": "id non valido"}), 400
 
     results = list(db.get_results_col().find({"run_id": oid}, {"_id": 0, "run_id": 0}))
+
+    # Attach evaluation scores keyed by (test_case_id, target)
+    evals_index = {
+        (ev["test_case_id"], ev["target"]): {
+            "answer_correctness": ev.get("answer_correctness"),
+            "context_relevance":  ev.get("context_relevance"),
+            "faithfulness":       ev.get("faithfulness"),
+            "answer_relevance":   ev.get("answer_relevance"),
+        }
+        for ev in db.get_evaluations_col().find({"run_id": run_id})
+    }
+    for r in results:
+        key = (r.get("test_case_id"), r.get("target"))
+        if key in evals_index:
+            r["evaluation"] = evals_index[key]
+
     return jsonify(results)
 
 
