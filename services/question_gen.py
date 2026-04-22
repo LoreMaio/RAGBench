@@ -82,6 +82,8 @@ OUTPUT (solo JSON array):"""
 def _extract_json_array(text: str) -> list[dict]:
     text = text.strip()
 
+    text = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL)
+
     # Strip markdown code fences if present
     text = re.sub(r"^```(?:json)?\s*\n?", "", text)
     text = re.sub(r"\n?```\s*$", "", text.rstrip())

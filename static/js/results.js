@@ -58,6 +58,7 @@ async function loadRunResults(runId) {
     _renderMetricCards(metrics);
     _renderLatencyChart(metrics);
     _renderOutcomesChart(metrics);
+    _renderEvalQueryCards(compData.rows || [], _evalIndex, compData.targets || []);
     _renderComparison(compData, _evalIndex);
   } catch (e) {
     toast(e.message, false);
@@ -174,28 +175,110 @@ async function _runEvaluation(testCaseIds) {
 
   _evalSse.onmessage = ev => {
     const data = JSON.parse(ev.data);
+
     if (data.type === "progress") {
-      const p = data.total > 0 ? Math.round((data.done / data.total) * 100) : 0;
-      bar.style.width = `${p}%`;
-      pct.textContent = `${p}%`;
-      lbl.textContent = data.query ? `"${data.query}"` : "";
-      _addEvalLog(`⏳ (${data.done}/${data.total}) ${data.query || ""}`, "text-slate-500");
+      const pctValue = data.total > 0 ? Math.round((data.done / data.total) * 100) : 10;
+      bar.style.width = `${pctValue}%`;
+      pct.textContent = `${pctValue}%`;
+      lbl.textContent = `${data.done} di ${data.total}${data.query ? ` — "${data.query}"` : ""}`;
+      _addEvalLog(`⏳ ${data.done}/${data.total} — ${data.query || ""}`, "text-slate-500");
+
+    } else if (data.type === "log") {
+      _addEvalLog(data.message, "text-green-400");
+
+    } else if (data.type === "warning") {
+      _addEvalLog(`⚠ ${data.message}`, "text-amber-400");
+      lbl.textContent = `Avviso — vedi log`;
+
+    } else if (data.type === "error") {
+      _addEvalLog(`✗ ERRORE: ${data.message}`, "text-red-400");
+      lbl.textContent = "Valutazione fallita — vedi log sopra";
+      bar.style.width = "0%";
+      _evalSse.close();
+      // leave modal open so user sees error log
+
     } else if (data.type === "done") {
       bar.style.width = "100%";
       pct.textContent = "100%";
       lbl.textContent = "Valutazione completata.";
       _addEvalLog("✓ Valutazione completata", "text-cyan-400");
       _evalSse.close();
-      toast("Valutazione completata");
-      loadRunResults(_currentResultsRunId);
+
+      setTimeout(() => {
+        closeModal("modal-evaluate");
+        loadRunResults(_currentResultsRunId);
+        toast("Valutazione completata");
+      }, 1200);
     }
   };
 
   _evalSse.onerror = () => {
     _evalSse.close();
     _addEvalLog("✗ Connessione SSE persa", "text-red-400");
-    toast("Errore durante la valutazione", false);
+    // toast("Errore durante la valutazione", false);
   };
+}
+
+// ── Per-query evaluation cards ─────────────────────────────────────────────────
+
+function _scoreBar(label, score) {
+  if (score === undefined || score === null) return "";
+  const barCls  = score >= 80 ? "bg-green-500"  : score >= 50 ? "bg-amber-500"  : "bg-red-500";
+  const txtCls  = score >= 80 ? "text-green-400" : score >= 50 ? "text-amber-400" : "text-red-400";
+  return `
+    <div>
+      <div class="flex justify-between mb-0.5">
+        <span class="text-[8px] text-slate-500">${label}</span>
+        <span class="text-[8px] font-bold ${txtCls}">${score}</span>
+      </div>
+      <div class="h-1 bg-slate-800 rounded-full overflow-hidden">
+        <div class="h-full ${barCls} rounded-full transition-all" style="width:${score}%"></div>
+      </div>
+    </div>`;
+}
+
+function _renderEvalQueryCards(rows, evalIndex, targets) {
+  const container = document.getElementById("eval-query-cards");
+  if (!container) return;
+
+  const evalledRows = rows.filter(row =>
+    targets.some(t => evalIndex[`${row.test_id}_${t}`])
+  );
+
+  if (!evalledRows.length) {
+    container.classList.add("hidden");
+    container.innerHTML = "";
+    return;
+  }
+
+  container.classList.remove("hidden");
+  container.innerHTML = `
+    <div class="glass rounded-2xl p-4">
+      <p class="text-xs text-slate-400 uppercase tracking-widest font-mono mb-3">Valutazione per Query</p>
+      <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+        ${evalledRows.map(row => {
+          const perTarget = targets
+            .map(t => ({ t, ev: evalIndex[`${row.test_id}_${t}`] }))
+            .filter(x => x.ev);
+
+          return `
+            <div class="bg-slate-800/50 rounded-xl p-3 border border-slate-700/40">
+              <div class="text-[10px] text-slate-200 font-bold truncate mb-0.5">${escapeHtml(row.test_name)}</div>
+              <div class="text-[9px] text-slate-500 truncate mb-2">${escapeHtml(row.query)}</div>
+              ${perTarget.map(({ t, ev }) => `
+                <div class="${perTarget.length > 1 ? "mb-3" : ""}">
+                  ${perTarget.length > 1 ? `<div class="text-[8px] text-slate-400 mb-1 font-mono">${escapeHtml(t)}</div>` : ""}
+                  <div class="grid grid-cols-2 gap-x-3 gap-y-1.5">
+                    ${_scoreBar("Correctness", ev.answer_correctness)}
+                    ${_scoreBar("Relevance", ev.answer_relevance)}
+                    ${_scoreBar("Faithfulness", ev.faithfulness)}
+                    ${_scoreBar("Ctx Rel", ev.context_relevance)}
+                  </div>
+                </div>`).join("")}
+            </div>`;
+        }).join("")}
+      </div>
+    </div>`;
 }
 
 // ── Metric cards ───────────────────────────────────────────────────────────────
@@ -206,11 +289,22 @@ function _renderMetricCards(metrics) {
 
   cards.innerHTML = targets.flatMap(target => {
     const m = metrics[target];
+    let evalCards = "";
+    if (m.evaluation) {
+      const e = m.evaluation;
+      const fmt = v => Math.round(v) + "/100";
+      evalCards = `
+        ${_card(`Correctness (${target})`, fmt(e.answer_correctness), "text-cyan-400")}
+        ${_card(`Relevance (${target})`, fmt(e.answer_relevance), "text-teal-400")}
+      `;
+    }
+
     return [
       _card(`Pass Rate (${target})`, `${Math.round((m.pass_rate || 0) * 100)}%`,
             m.pass_rate >= 0.8 ? "text-green-400" : m.pass_rate >= 0.5 ? "text-amber-400" : "text-red-400"),
       _card(`Avg Latency (${target})`, `${m.avg_latency || 0}ms`, "text-blue-400"),
-    ];
+      evalCards
+    ].join("");
   }).join("");
 
   const secEff = metrics.secure?.security_effectiveness;

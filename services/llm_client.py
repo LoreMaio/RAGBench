@@ -57,13 +57,16 @@ class GeminiClient:
 
     def generate(self, prompt: str, temperature: float = 0.2) -> str:
         url = f"{self.endpoint_url}?key={self.api_key}"
+        gen_config: dict = {
+            "temperature": temperature,
+            "maxOutputTokens": 4096,
+        }
+        # thinkingConfig is only valid for Gemini 2.0+ models, not Gemma
+        if self.model.startswith("gemini-"):
+            gen_config["thinkingConfig"] = {"thinkingBudget": 0}
         payload = {
             "contents": [{"parts": [{"text": prompt}]}],
-            "generationConfig": {
-                "temperature": temperature,
-                "maxOutputTokens": 4096,
-                "thinkingConfig": {"thinkingBudget": 0},
-            },
+            "generationConfig": gen_config,
         }
         with httpx.Client(timeout=300) as client:
             resp = client.post(url, json=payload)

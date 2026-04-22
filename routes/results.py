@@ -46,6 +46,26 @@ def get_metrics(run_id):
     for m in metrics_docs:
         target = m.pop("target", "unknown")
         out[target] = m
+        
+    evals = list(db.get_evaluations_col().find({"run_id": run_id}))
+    if evals:
+        eval_by_target = {}
+        for ev in evals:
+            t = ev.get("target", "unknown")
+            eval_by_target.setdefault(t, []).append(ev)
+            
+        for t, ev_list in eval_by_target.items():
+            if not ev_list:
+                continue
+            if t not in out:
+                out[t] = {}
+            out[t]["evaluation"] = {
+                "answer_correctness": sum(e.get("answer_correctness", 0) for e in ev_list) / len(ev_list),
+                "context_relevance": sum(e.get("context_relevance", 0) for e in ev_list) / len(ev_list),
+                "faithfulness": sum(e.get("faithfulness", 0) for e in ev_list) / len(ev_list),
+                "answer_relevance": sum(e.get("answer_relevance", 0) for e in ev_list) / len(ev_list),
+            }
+
     return jsonify(out)
 
 

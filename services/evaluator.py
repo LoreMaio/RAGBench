@@ -7,6 +7,7 @@ import re
 import time
 from datetime import datetime, timezone
 
+from bson import ObjectId
 import database as db
 from services.llm_client import get_llm_client
 
@@ -42,8 +43,19 @@ Return ONLY this JSON object, no text before or after:
 
 def _extract_json(text: str) -> dict | None:
     text = text.strip()
+    text = re.sub(r"<think>.*?</think>", "", text, flags=re.DOTALL).strip()
     text = re.sub(r"^```(?:json)?\s*", "", text)
-    text = re.sub(r"\s*```$", "", text)
+    text = re.sub(r"\s*```$", "", text).strip()
+
+    # Try direct parse first (model returned clean JSON)
+    try:
+        value = json.loads(text)
+        if isinstance(value, dict):
+            return value
+    except json.JSONDecodeError:
+        pass
+
+    # Fallback: extract first JSON object from surrounding text
     for match in re.findall(r"\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}", text, re.DOTALL):
         try:
             value = json.loads(match)
@@ -83,13 +95,13 @@ def _evaluate_single(item: dict, settings: dict) -> dict | None:
         raw = client.generate(prompt, temperature=temperature)
         parsed = _extract_json(raw)
         if not parsed:
-            logger.warning("Could not parse evaluation JSON: %s", raw[:200])
+            logger.warning("Could not parse evaluation JSON: %s", raw[:400])
             return None
         return {
-            "answer_correctness": max(0, min(100, int(parsed.get("answer_correctness", 0)))),
-            "context_relevance":  max(0, min(100, int(parsed.get("context_relevance", 0)))),
-            "faithfulness":       max(0, min(100, int(parsed.get("faithfulness", 0)))),
-            "answer_relevance":   max(0, min(100, int(parsed.get("answer_relevance", 0)))),
+            "answer_correctness": max(0, min(100, int(float(parsed.get("answer_correctness", 0))))),
+            "context_relevance":  max(0, min(100, int(float(parsed.get("context_relevance", 0))))),
+            "faithfulness":       max(0, min(100, int(float(parsed.get("faithfulness", 0))))),
+            "answer_relevance":   max(0, min(100, int(float(parsed.get("answer_relevance", 0))))),
         }
     except Exception as exc:
         logger.error("Evaluation error: %s", exc)
@@ -106,11 +118,13 @@ def evaluate_run(run_id: str, settings: dict, progress_callback=None, test_case_
     evals_col   = db.get_evaluations_col()
     results_col = db.get_results_col()
 
+    run_oid = ObjectId(run_id)
+
     if test_case_ids:
         tc_list = list(test_case_ids)
         evals_col.delete_many({"run_id": run_id, "test_case_id": {"$in": tc_list}})
         pending = list(results_col.find({
-            "run_id": run_id,
+            "run_id": run_oid,
             "outcome": {"$ne": "error"},
             "test_case_id": {"$in": tc_list},
         }))
@@ -119,7 +133,7 @@ def evaluate_run(run_id: str, settings: dict, progress_callback=None, test_case_
             str(e["result_id"])
             for e in evals_col.find({"run_id": run_id}, {"result_id": 1})
         }
-        all_results = list(results_col.find({"run_id": run_id, "outcome": {"$ne": "error"}}))
+        all_results = list(results_col.find({"run_id": run_oid, "outcome": {"$ne": "error"}}))
         pending = [r for r in all_results if str(r["_id"]) not in already_evaluated]
 
     if not pending:
@@ -148,8 +162,18 @@ def evaluate_run(run_id: str, settings: dict, progress_callback=None, test_case_
             item.setdefault("expected_answer", tc.get("expected_answer", ""))
             item.setdefault("must_contain", tc.get("checks", {}).get("must_contain", []))
 
+        if progress_callback:
+            msg = f"Valutando in correttezza, rilevanza e faithfulness: '{item.get('query', '')[:40]}...'"
+            progress_callback(i, total, "log", message=msg)
+
         score = _evaluate_single(item, settings)
         if score is None:
+            if progress_callback:
+                progress_callback(
+                    i + 1, total, "warning",
+                    message=f"Nessun punteggio per: '{item.get('query', '')[:60]}' — risposta LLM non parsabile come JSON",
+                )
+                progress_callback(i + 1, total, "progress", query=item.get("query", "")[:80])
             continue
 
         evals_col.insert_one({
@@ -166,7 +190,7 @@ def evaluate_run(run_id: str, settings: dict, progress_callback=None, test_case_
         })
 
         if progress_callback:
-            if progress_callback(i + 1, total, item.get("query", "")[:80]) is False:
+            if progress_callback(i + 1, total, "progress", query=item.get("query", "")[:80]) is False:
                 return
 
         if provider == "google":

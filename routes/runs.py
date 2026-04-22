@@ -102,12 +102,16 @@ def start_evaluate(run_id):
     def _run():
         from services.evaluator import evaluate_run
 
-        def progress_cb(done, total, query):
-            _eval_progress[run_id].append({"done": done, "total": total, "query": query})
+        def progress_cb(done, total, evt_type, **kwargs):
+            ev = {"type": evt_type, "done": done, "total": total}
+            ev.update(kwargs)
+            _eval_progress[run_id].append(ev)
             return True
 
         try:
             evaluate_run(run_id, settings, progress_callback=progress_cb, test_case_ids=test_case_ids)
+        except Exception as e:
+            _eval_progress[run_id].append({"type": "error", "message": str(e), "done": 0, "total": 0})
         finally:
             _eval_done.add(run_id)
 
@@ -123,12 +127,16 @@ def evaluate_progress(run_id):
         while True:
             events = _eval_progress.get(run_id, [])
             for ev in events[sent:]:
-                yield f"data: {json.dumps({'type': 'progress', **ev})}\n\n"
+                ev_copy = dict(ev)
+                yield f"data: {json.dumps(ev_copy)}\n\n"
                 sent += 1
+                time.sleep(0.15)  # drip-feed events so browser renders each step
             if run_id in _eval_done and sent >= len(events):
-                yield f"data: {json.dumps({'type': 'done', 'run_id': run_id})}\n\n"
+                total = events[-1].get("total", 1) if events else 1
+                done  = events[-1].get("done", total) if events else total
+                yield f"data: {json.dumps({'type': 'done', 'run_id': run_id, 'done': done, 'total': total})}\n\n"
                 break
-            time.sleep(0.8)
+            time.sleep(0.5)
 
     return Response(generate(), mimetype="text/event-stream",
                     headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
