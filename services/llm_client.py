@@ -69,9 +69,11 @@ class GeminiClient:
             resp.raise_for_status()
             data = resp.json()
 
-        # Extract text from candidates[0].content.parts[0].text
+        # Skip thought parts (gemma-4 reasoning traces have "thought": true)
         try:
-            return data["candidates"][0]["content"]["parts"][0]["text"].strip()
+            parts = data["candidates"][0]["content"]["parts"]
+            text = "".join(p["text"] for p in parts if not p.get("thought", False))
+            return text.strip()
         except (KeyError, IndexError) as exc:
             logger.error("Unexpected Gemini response structure: %s", data)
             raise RuntimeError(f"Risposta Gemini non parsabile: {exc}") from exc

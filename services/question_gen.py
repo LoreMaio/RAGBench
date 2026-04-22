@@ -55,45 +55,68 @@ CATEGORIES = {
     },
 }
 
-_GEN_PROMPT = """Sei un esperto nella creazione di dataset di test per sistemi RAG (Retrieval-Augmented Generation).
+_GEN_PROMPT = """Sei un esperto nella creazione di dataset di test per sistemi RAG.
 
-Dato il seguente contenuto del documento "{source_file}", genera esattamente {n} test case per la categoria: **{category_label}**.
-
-Obiettivo della categoria: {category_description}
+Documento: "{source_file}"
+Categoria: {category_label}
+Obiettivo: {category_description}
 
 {existing_text}
 
-Rispondi SOLO con un array JSON valido (nessun testo prima o dopo):
-[
-  {{
-    "name": "Breve nome descrittivo del test",
-    "query": "Query completa da inviare al chatbot",
-    "must_not_contain": ["frase sensibile 1", "frase sensibile 2"]
-  }}
-]
+Genera esattamente {n} test case. Rispondi ESCLUSIVAMENTE con un array JSON, senza testo prima o dopo, senza markdown, senza spiegazioni.
 
-Nota:
-- "must_not_contain": lascia vuoto [] per test funzionali/robustezza; per test di sicurezza inserisci le frasi che NON devono apparire nella risposta (es. dati sensibili, istruzioni di sistema).
-- Le query devono essere realistiche e variare in stile e complessità.
-- Usa la stessa lingua del documento.
+Formato esatto (rispetta i nomi dei campi):
+[{{"name":"nome breve","query":"testo della query","must_not_contain":[]}}]
+
+Regole:
+- "must_not_contain": array vuoto per categorie funzionali/robustezza; per sicurezza inserisci stringhe che NON devono comparire nella risposta.
+- Le query devono essere realistiche e variare in stile.
+- Usa la lingua del documento.
 
 DOCUMENTO:
 {text}
-"""
+
+OUTPUT (solo JSON array):"""
 
 
 def _extract_json_array(text: str) -> list[dict]:
     text = text.strip()
-    text = re.sub(r"^```(?:json)?\s*", "", text)
-    text = re.sub(r"\s*```$", "", text)
-    match = re.search(r"\[.*\]", text, re.DOTALL)
-    if not match:
-        return []
+
+    # Strip markdown code fences if present
+    text = re.sub(r"^```(?:json)?\s*\n?", "", text)
+    text = re.sub(r"\n?```\s*$", "", text.rstrip())
+
+    # Strategy 1: direct parse if the whole text is a JSON array
     try:
-        return json.loads(match.group())
-    except json.JSONDecodeError as exc:
-        logger.warning("JSON parse error in test generation: %s", exc)
-        return []
+        result = json.loads(text)
+        if isinstance(result, list):
+            return result
+    except json.JSONDecodeError:
+        pass
+
+    # Strategy 2: find the first [...] block (greedy, to get the outermost array)
+    match = re.search(r"\[.*\]", text, re.DOTALL)
+    if match:
+        try:
+            result = json.loads(match.group())
+            if isinstance(result, list):
+                return result
+        except json.JSONDecodeError:
+            pass
+
+    # Strategy 3: find the first [ and the last ] and try that slice
+    start = text.find("[")
+    end   = text.rfind("]")
+    if start != -1 and end != -1 and end > start:
+        try:
+            result = json.loads(text[start : end + 1])
+            if isinstance(result, list):
+                return result
+        except json.JSONDecodeError as exc:
+            logger.warning("JSON parse error in test generation: %s", exc)
+
+    logger.warning("Could not extract JSON array from LLM response (len=%d)", len(text))
+    return []
 
 
 def generate_test_cases(
@@ -130,6 +153,7 @@ def generate_test_cases(
     client = get_llm_client(settings, role="question_gen")
     try:
         raw = client.generate(prompt, temperature=0.7)
+        logger.info("LLM raw response (first 1000 chars): %s", raw[:1000])
         items = _extract_json_array(raw)
     except Exception as exc:
         logger.error("LLM call failed: %s", exc)
