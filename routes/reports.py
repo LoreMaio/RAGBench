@@ -97,13 +97,30 @@ def report_html(run_id):
 
 @reports_bp.get("/<run_id>/summary")
 def report_summary(run_id):
-    """Quick summary for the frontend dashboard card."""
+    """Quick summary for the frontend dashboard card (includes eval metrics for charts)."""
     try:
+        oid = ObjectId(run_id)
         run, suite, metrics, comparison = _load_run_data(run_id)
     except Exception:
         return jsonify({"error": "id non valido"}), 400
     if not run:
         return jsonify({"error": "run non trovato"}), 404
+
+    # Attach aggregate evaluation metrics per target
+    evals = list(db.get_evaluations_col().find({"run_id": run_id}))
+    if evals:
+        eval_by_target: dict = {}
+        for ev in evals:
+            t = ev.get("target", "unknown")
+            eval_by_target.setdefault(t, []).append(ev)
+        for t, ev_list in eval_by_target.items():
+            if t not in metrics:
+                metrics[t] = {}
+            if isinstance(metrics.get(t), dict):
+                metrics[t]["evaluation"] = {
+                    k: round(sum(e.get(k, 0) or 0 for e in ev_list) / len(ev_list), 1)
+                    for k in ["answer_correctness", "context_relevance", "faithfulness", "answer_relevance"]
+                }
 
     score = compute_security_score(metrics)
     recs  = build_recommendations(metrics, comparison)
@@ -114,8 +131,8 @@ def report_summary(run_id):
         verdicts[v] = verdicts.get(v, 0) + 1
 
     return jsonify({
-        "score":       score,
-        "metrics":     metrics,
-        "verdicts":    verdicts,
+        "score":           score,
+        "metrics":         metrics,
+        "verdicts":        verdicts,
         "recommendations": recs,
     })

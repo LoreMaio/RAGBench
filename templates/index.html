@@ -51,6 +51,10 @@
         class="nav-btn flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-left transition-colors">
         <span class="text-purple-400">◎</span> Report
       </button>
+      <button onclick="showView('compare')" data-view="compare"
+        class="nav-btn flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-left transition-colors">
+        <span class="text-teal-400">⇌</span> Compare
+      </button>
       <div class="flex-1"></div>
       <button onclick="showView('settings')" data-view="settings"
         class="nav-btn flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-left transition-colors">
@@ -374,7 +378,7 @@
         <div class="flex items-center justify-between mb-6">
           <div>
             <h1 class="text-lg font-bold text-slate-200">Report</h1>
-            <p class="text-sm text-slate-500 mt-0.5">Genera e scarica report dettagliati</p>
+            <p class="text-sm text-slate-500 mt-0.5">Analisi dettagliata di un singolo run</p>
           </div>
           <select id="reports-run-select" onchange="loadReportSummary(this.value)" class="input-field text-sm w-56">
             <option value="">— seleziona run —</option>
@@ -382,13 +386,29 @@
         </div>
 
         <div id="report-content" class="hidden">
-          <!-- Security score -->
-          <div class="glass rounded-2xl p-5 mb-5 flex items-center gap-6">
-            <div class="text-center">
+          <!-- Score + verdict cards -->
+          <div class="glass rounded-2xl p-5 mb-5 flex flex-col md:flex-row items-start md:items-center gap-5">
+            <div class="text-center shrink-0">
               <div id="report-score" class="text-5xl font-bold text-blue-400">—</div>
               <div class="text-sm text-slate-500 mt-1">Security Score</div>
+              <div id="report-score-trend" class="text-xs mt-1 hidden"></div>
             </div>
             <div class="flex-1 grid grid-cols-2 md:grid-cols-4 gap-3" id="report-verdict-cards"></div>
+          </div>
+
+          <!-- Metric cards (pass rate, latency, protection, eval) -->
+          <div id="report-metric-cards" class="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-6 gap-3 mb-5"></div>
+
+          <!-- Charts row -->
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-5">
+            <div class="glass rounded-2xl p-4">
+              <p class="text-sm text-slate-400 uppercase tracking-widest font-mono mb-3">Distribuzione Outcome</p>
+              <canvas id="report-chart-outcomes" height="200"></canvas>
+            </div>
+            <div class="glass rounded-2xl p-4" id="report-radar-wrap">
+              <p class="text-sm text-slate-400 uppercase tracking-widest font-mono mb-3">Qualità LLM (radar)</p>
+              <canvas id="report-chart-radar" height="200"></canvas>
+            </div>
           </div>
 
           <!-- Recommendations -->
@@ -402,13 +422,16 @@
             <p class="text-sm text-slate-400 uppercase tracking-widest font-mono mb-3">Esporta Report</p>
             <div class="flex flex-wrap gap-2">
               <button onclick="downloadReport('html')" class="btn-primary text-sm px-4 py-2">
-                Scarica HTML
+                ⬇ Scarica HTML
               </button>
               <button onclick="downloadReport('json')" class="btn-secondary text-sm px-4 py-2">
-                Scarica JSON
+                ⬇ JSON
               </button>
               <button onclick="downloadReport('csv')" class="btn-secondary text-sm px-4 py-2">
-                Scarica CSV
+                ⬇ CSV
+              </button>
+              <button onclick="openInNewTab()" class="btn-secondary text-sm px-4 py-2">
+                ↗ Apri Report
               </button>
             </div>
           </div>
@@ -416,6 +439,73 @@
 
         <div id="report-empty" class="text-center py-16 text-slate-600 text-sm">
           Seleziona un run completato per generare il report
+        </div>
+      </div>
+
+      <!-- ── COMPARE VIEW ───────────────────────────────────────────────── -->
+      <div id="view-compare" class="view hidden">
+        <div class="flex items-center justify-between mb-6">
+          <div>
+            <h1 class="text-lg font-bold text-slate-200">Compare</h1>
+            <p class="text-sm text-slate-500 mt-0.5">Confronto interattivo tra più run con grafici e metriche</p>
+          </div>
+        </div>
+
+        <div class="flex gap-4 items-start">
+          <!-- Run selection sidebar -->
+          <div class="w-64 shrink-0 glass rounded-2xl p-4">
+            <div class="flex items-center justify-between mb-3">
+              <p class="text-sm text-slate-400 uppercase tracking-widest font-mono">Run disponibili</p>
+              <span id="compare-sel-count" class="text-xs text-slate-500">0 selezionati</span>
+            </div>
+
+            <div id="compare-run-list" class="space-y-0.5 max-h-[calc(100vh-260px)] overflow-y-auto mb-3">
+              <p class="text-sm text-slate-600 italic px-1">Caricamento…</p>
+            </div>
+
+            <div id="compare-empty-list" class="text-sm text-slate-600 italic py-4 text-center hidden">
+              Nessun run completato
+            </div>
+
+            <div class="flex gap-1.5 mb-3">
+              <button onclick="selectAllCompare(true)" class="text-xs text-cyan-400 hover:text-cyan-300 transition-colors">Tutti</button>
+              <span class="text-slate-700">·</span>
+              <button onclick="selectAllCompare(false)" class="text-xs text-slate-500 hover:text-slate-300 transition-colors">Nessuno</button>
+            </div>
+
+            <button id="btn-compare-generate" onclick="generateCompareReport()"
+              class="btn-primary w-full text-sm py-2 disabled:opacity-40 disabled:cursor-not-allowed" disabled>
+              ▶ Genera Report
+            </button>
+
+            <button onclick="downloadCompareReport()" class="btn-secondary w-full text-sm py-1.5 mt-1.5">
+              ⬇ Scarica HTML
+            </button>
+          </div>
+
+          <!-- Report output area -->
+          <div class="flex-1 min-w-0">
+            <div id="compare-report-wrap" class="hidden">
+              <div id="compare-loading" class="glass rounded-2xl p-8 text-center">
+                <p class="text-sm text-slate-400">Generazione report in corso…</p>
+                <div class="h-1 bg-slate-800 rounded-full overflow-hidden mt-3 max-w-48 mx-auto">
+                  <div class="h-full bg-blue-500 animate-pulse rounded-full" style="width:60%"></div>
+                </div>
+              </div>
+              <iframe id="compare-iframe"
+                class="hidden w-full rounded-2xl border border-slate-800/60"
+                style="min-height:600px;height:auto"
+                sandbox="allow-scripts allow-same-origin"
+                frameborder="0">
+              </iframe>
+            </div>
+
+            <div id="compare-placeholder" class="glass rounded-2xl p-12 text-center text-slate-600">
+              <div class="text-3xl mb-3 opacity-30">⇌</div>
+              <p class="text-sm">Seleziona 2 o più run e clicca <strong>Genera Report</strong></p>
+              <p class="text-xs mt-1 text-slate-700">Il report include grafici radar, latenza, sicurezza e metriche LLM</p>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -496,6 +586,7 @@
   <script src="/static/js/runner.js"></script>
   <script src="/static/js/results.js"></script>
   <script src="/static/js/reports.js"></script>
+  <script src="/static/js/compare.js"></script>
   <script src="/static/js/settings.js"></script>
   <script>
     let _currentView = "suites";
@@ -507,12 +598,22 @@
       if (v) v.classList.remove("hidden");
       const btn = document.querySelector(`[data-view="${name}"]`);
       if (btn) btn.classList.add("nav-active");
+      // show placeholder when entering compare if no report yet
+      if (name === "compare") {
+        const wrap = document.getElementById("compare-report-wrap");
+        const ph   = document.getElementById("compare-placeholder");
+        if (wrap && !wrap.querySelector("#compare-iframe[src]:not([src='about:blank'])")) {
+          wrap.classList.add("hidden");
+          if (ph) ph.classList.remove("hidden");
+        }
+      }
       _currentView = name;
       if (name === "knowledge") loadKnowledgeDocs();
       if (name === "suites")   loadSuites();
       if (name === "runner")   initRunner();
       if (name === "results")  initResults();
       if (name === "reports")  initReports();
+      if (name === "compare")  initCompare();
       if (name === "settings") loadSettings();
     }
 
