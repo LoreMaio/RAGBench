@@ -82,7 +82,7 @@ body {
   border-radius: 0.75rem;
   padding: 0.4rem 0.7rem;
   font-family: ui-monospace, monospace;
-  font-size: 11px;
+  font-size: 13px;
   outline: none;
   transition: border-color 0.15s;
 }

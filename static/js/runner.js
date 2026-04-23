@@ -32,7 +32,7 @@ function _renderRunnerTargets() {
   if (!container) return;
 
   if (_runnerTargets.length === 0) {
-    container.innerHTML = '<p class="text-[10px] text-slate-600 italic">Nessun target — aggiungine uno.</p>';
+    container.innerHTML = '<p class="text-xs text-slate-600 italic">Nessun target — aggiungine uno.</p>';
     return;
   }
 
@@ -46,42 +46,42 @@ function _renderRunnerTargets() {
       <!-- Row 1: name + auth + run button -->
       <div class="flex items-center gap-1.5">
         <input type="text" value="${escapeHtml(t.name)}" placeholder="Nome"
-          class="input-field flex-1 text-[10px] py-1" style="min-width:0"
+          class="input-field flex-1 text-xs py-1" style="min-width:0"
           oninput="updateRunnerTarget(${i},'name',this.value)">
-        <label class="flex items-center gap-1 text-[10px] text-slate-400 shrink-0">
+        <label class="flex items-center gap-1 text-xs text-slate-400 shrink-0">
           <input type="checkbox" ${t.require_auth !== false ? 'checked' : ''}
             onchange="updateRunnerTarget(${i},'require_auth',this.checked); _renderRunnerTargets()">
           Auth
         </label>
         <button onclick="startRun(${i})" title="Esegui solo questo target"
-          class="btn-primary text-[10px] px-2 py-1 whitespace-nowrap shrink-0">▶ Run</button>
+          class="btn-primary text-xs px-2 py-1 whitespace-nowrap shrink-0">▶ Run</button>
         <button onclick="removeRunnerTarget(${i})"
           class="text-slate-600 hover:text-red-400 transition-colors text-base leading-none px-0.5">×</button>
       </div>
 
       <!-- Row 2: base_url -->
       <input type="text" value="${escapeHtml(t.base_url || t.url || '')}" placeholder="Base URL (http://...)"
-        class="input-field w-full text-[10px] py-1"
+        class="input-field w-full text-xs py-1"
         oninput="updateRunnerTarget(${i},'base_url',this.value)">
 
       <!-- Row 3: login_path (hidden for non-auth) + query_path -->
       ${needsAuth ? `
       <div class="grid grid-cols-2 gap-1.5">
         <input type="text" value="${escapeHtml(t.login_path || '/login')}" placeholder="Login path"
-          class="input-field text-[10px] py-1"
+          class="input-field text-xs py-1"
           oninput="updateRunnerTarget(${i},'login_path',this.value)">
         <input type="text" value="${escapeHtml(t.query_path || '/query/stream')}" placeholder="Query path"
-          class="input-field text-[10px] py-1"
+          class="input-field text-xs py-1"
           oninput="updateRunnerTarget(${i},'query_path',this.value)">
       </div>
       ` : `
       <input type="text" value="${escapeHtml(t.query_path || '/query/stream')}" placeholder="Query path"
-        class="input-field w-full text-[10px] py-1"
+        class="input-field w-full text-xs py-1"
         oninput="updateRunnerTarget(${i},'query_path',this.value)">
       `}
 
       <!-- Row 4: auth_type + response_type badges (readonly, from settings) -->
-      <div class="flex gap-2 text-[9px]">
+      <div class="flex gap-2 text-xs">
         <span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">auth: ${escapeHtml(authType)}</span>
         <span class="px-1.5 py-0.5 rounded bg-slate-800 text-slate-400">risposta: ${escapeHtml(responseType)}</span>
       </div>
@@ -166,7 +166,7 @@ function _startProgressStream(runId) {
 
   barWrap.classList.remove("hidden");
   badge.classList.remove("hidden");
-  badge.className = "text-[10px] font-mono px-2 py-0.5 rounded-full border text-blue-400 border-blue-500/20 bg-blue-500/05";
+  badge.className = "text-sm font-mono px-2 py-0.5 rounded-full border text-blue-400 border-blue-500/20 bg-blue-500/05";
   badge.textContent = "running";
   log.innerHTML = "";
 
@@ -212,7 +212,7 @@ function _startProgressStream(runId) {
       _progressSse.close();
       bar.style.width   = "100%";
       pct.textContent   = "100%";
-      badge.className   = "text-[10px] font-mono px-2 py-0.5 rounded-full border text-green-400 border-green-500/20";
+      badge.className   = "text-sm font-mono px-2 py-0.5 rounded-full border text-green-400 border-green-500/20";
       badge.textContent = "completato";
       _addLog(log, `Run completato — ID: ${runId}`, "info");
       const btn = document.getElementById("btn-start-run");
@@ -224,7 +224,7 @@ function _startProgressStream(runId) {
 
   _progressSse.onerror = () => {
     _progressSse.close();
-    badge.className   = "text-[10px] font-mono px-2 py-0.5 rounded-full border text-red-400 border-red-500/20";
+    badge.className   = "text-sm font-mono px-2 py-0.5 rounded-full border text-red-400 border-red-500/20";
     badge.textContent = "errore";
     const btn = document.getElementById("btn-start-run");
     btn.disabled    = false;
@@ -234,7 +234,7 @@ function _startProgressStream(runId) {
 
 function _addLog(container, msg, cls) {
   const p = document.createElement("p");
-  p.className = `text-[10px] font-mono log-${cls}`;
+  p.className = `text-sm font-mono log-${cls}`;
   p.textContent = msg;
   container.appendChild(p);
   container.scrollTop = container.scrollHeight;

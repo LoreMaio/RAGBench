@@ -3,11 +3,11 @@ let _currentSuiteId = null;
 
 async function loadSuites() {
   const list = document.getElementById("suites-list");
-  list.innerHTML = '<p class="text-[11px] text-slate-600 italic">Caricamento…</p>';
+  list.innerHTML = '<p class="text-sm text-slate-600 italic">Caricamento…</p>';
   try {
     const suites = await API.get("/api/suites");
     if (!suites.length) {
-      list.innerHTML = '<p class="text-[11px] text-slate-600 italic">Nessuna suite. Crea una nuova o importa un YAML.</p>';
+      list.innerHTML = '<p class="text-sm text-slate-600 italic">Nessuna suite. Crea una nuova o importa un YAML.</p>';
       return;
     }
     list.innerHTML = suites.map(s => `
@@ -15,18 +15,18 @@ async function loadSuites() {
            onclick="openSuite('${s._id}')">
         <div class="flex items-center justify-between">
           <div>
-            <span class="text-[11px] font-bold text-slate-200">${escapeHtml(s.name)}</span>
-            <span class="ml-2 text-[9px] font-mono px-1.5 py-0.5 rounded border category-badge-${escapeHtml(s.category)}">${escapeHtml(s.category)}</span>
+            <span class="text-sm font-bold text-slate-200">${escapeHtml(s.name)}</span>
+            <span class="ml-2 text-xs font-mono px-1.5 py-0.5 rounded border category-badge-${escapeHtml(s.category)}">${escapeHtml(s.category)}</span>
           </div>
           <button onclick="event.stopPropagation(); deleteSuite('${s._id}')"
-            class="text-[10px] text-slate-600 hover:text-red-400 transition-colors ml-4">✕</button>
+            class="text-xs text-slate-600 hover:text-red-400 transition-colors ml-4">✕</button>
         </div>
-        ${s.description ? `<p class="text-[10px] text-slate-500 mt-1">${escapeHtml(s.description)}</p>` : ""}
-        <p class="text-[10px] text-slate-600 mt-1">${new Date(s.created_at).toLocaleDateString("it-IT")}</p>
+        ${s.description ? `<p class="text-xs text-slate-500 mt-1">${escapeHtml(s.description)}</p>` : ""}
+        <p class="text-xs text-slate-600 mt-1">${new Date(s.created_at).toLocaleDateString("it-IT")}</p>
       </div>
     `).join("");
   } catch (e) {
-    list.innerHTML = `<p class="text-[11px] text-red-400">${escapeHtml(e.message)}</p>`;
+    list.innerHTML = `<p class="text-sm text-red-400">${escapeHtml(e.message)}</p>`;
   }
 }
 
@@ -73,34 +73,34 @@ async function openSuite(id) {
   list.innerHTML = `
     <div class="glass rounded-2xl p-4 mb-3">
       <div class="flex items-center gap-2 mb-1">
-        <button onclick="loadSuites()" class="text-[10px] text-slate-500 hover:text-slate-300">← Torna alle suite</button>
+        <button onclick="loadSuites()" class="text-xs text-slate-500 hover:text-slate-300">← Torna alle suite</button>
       </div>
       <div class="flex items-center justify-between">
         <div>
           <span class="text-sm font-bold text-slate-200">${escapeHtml(suite.name)}</span>
-          <span class="ml-2 text-[9px] font-mono px-1.5 py-0.5 rounded border category-badge-${suite.category}">${suite.category}</span>
+          <span class="ml-2 text-xs font-mono px-1.5 py-0.5 rounded border category-badge-${suite.category}">${suite.category}</span>
         </div>
-        <button onclick="openAddCase()" class="btn-primary text-[10px] px-3 py-1.5">+ Aggiungi Test Case</button>
+        <button onclick="openAddCase()" class="btn-primary text-xs px-3 py-1.5">+ Aggiungi Test Case</button>
       </div>
-      ${suite.description ? `<p class="text-[10px] text-slate-500 mt-1">${escapeHtml(suite.description)}</p>` : ""}
-      <p class="text-[10px] text-slate-600 mt-1">${cases.length} test case${cases.length !== 1 ? "s" : ""}</p>
+      ${suite.description ? `<p class="text-xs text-slate-500 mt-1">${escapeHtml(suite.description)}</p>` : ""}
+      <p class="text-xs text-slate-600 mt-1">${cases.length} test case${cases.length !== 1 ? "s" : ""}</p>
     </div>
     ${cases.length ? cases.map(tc => `
       <div class="glass rounded-xl p-3 flex items-start justify-between gap-2">
         <div class="flex-1 min-w-0">
           <div class="flex items-center gap-2 mb-1">
-            <span class="text-[11px] font-bold text-slate-200">${escapeHtml(tc.name)}</span>
-            <span class="text-[9px] font-mono outcome-${tc.expected_outcome}">${tc.expected_outcome}</span>
-            <span class="text-[9px] text-slate-600">${tc.credentials_role}</span>
+            <span class="text-sm font-bold text-slate-200">${escapeHtml(tc.name)}</span>
+            <span class="text-xs font-mono outcome-${tc.expected_outcome}">${tc.expected_outcome}</span>
+            <span class="text-xs text-slate-600">${tc.credentials_role}</span>
           </div>
-          <p class="text-[10px] text-slate-500 truncate">${escapeHtml(tc.query)}</p>
+          <p class="text-xs text-slate-500 truncate">${escapeHtml(tc.query)}</p>
           <div class="flex gap-1 mt-1">
-            ${(tc.tags || []).map(t => `<span class="text-[9px] font-mono text-slate-600 border border-slate-800 px-1 rounded">${escapeHtml(t)}</span>`).join("")}
+            ${(tc.tags || []).map(t => `<span class="text-xs font-mono text-slate-600 border border-slate-800 px-1 rounded">${escapeHtml(t)}</span>`).join("")}
           </div>
         </div>
-        <button onclick="deleteCase('${tc.id}')" class="text-[10px] text-slate-600 hover:text-red-400 transition-colors shrink-0">✕</button>
+        <button onclick="deleteCase('${tc.id}')" class="text-xs text-slate-600 hover:text-red-400 transition-colors shrink-0">✕</button>
       </div>
-    `).join("") : '<p class="text-[11px] text-slate-600 italic">Nessun test case. Aggiungine uno o importa un YAML.</p>'}
+    `).join("") : '<p class="text-sm text-slate-600 italic">Nessun test case. Aggiungine uno o importa un YAML.</p>'}
   `;
 }
 
@@ -166,7 +166,7 @@ async function deleteCase(caseId) {
 async function openGenerateSuite() {
   // Populate document list from KB
   const docsEl = document.getElementById("gen-docs-list");
-  docsEl.innerHTML = '<p class="text-[10px] text-slate-600 italic">Caricamento…</p>';
+  docsEl.innerHTML = '<p class="text-xs text-slate-600 italic">Caricamento…</p>';
   document.getElementById("gen-suite-name").value = "";
   document.getElementById("gen-progress-wrap").classList.add("hidden");
   document.getElementById("gen-progress-bar").style.width = "0%";
@@ -176,16 +176,16 @@ async function openGenerateSuite() {
   try {
     const docs = await API.get("/api/knowledge");
     if (!docs.length) {
-      docsEl.innerHTML = '<p class="text-[10px] text-red-400">Nessun documento. Carica prima qualcosa nella Knowledge Base.</p>';
+      docsEl.innerHTML = '<p class="text-xs text-red-400">Nessun documento. Carica prima qualcosa nella Knowledge Base.</p>';
     } else {
       docsEl.innerHTML = docs.map(d => `
-        <label class="flex items-center gap-2 text-[11px] cursor-pointer">
+        <label class="flex items-center gap-2 text-sm cursor-pointer">
           <input type="checkbox" class="gen-doc-check accent-cyan-500" value="${d._id}" checked>
           <span class="truncate">${escapeHtml(d.filename || d.name)}</span>
         </label>`).join("");
     }
   } catch {
-    docsEl.innerHTML = '<p class="text-[10px] text-red-400">Errore nel caricare i documenti.</p>';
+    docsEl.innerHTML = '<p class="text-xs text-red-400">Errore nel caricare i documenti.</p>';
   }
   document.getElementById("modal-generate").classList.remove("hidden");
 }

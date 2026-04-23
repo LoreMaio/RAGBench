@@ -27,8 +27,8 @@ function _renderKbDocs() {
     <div class="glass border border-slate-800 rounded-xl p-3 flex items-center gap-3">
       <span class="text-cyan-400 text-lg">◧</span>
       <div class="flex-1 min-w-0">
-        <p class="text-[11px] text-slate-200 font-mono truncate">${escapeHtml(d.filename || d.name)}</p>
-        <p class="text-[10px] text-slate-500">${(d.size_chars || 0).toLocaleString()} caratteri · ${_fmtDate(d.created_at)}</p>
+        <p class="text-sm text-slate-200 font-mono truncate">${escapeHtml(d.filename || d.name)}</p>
+        <p class="text-xs text-slate-500">${(d.size_chars || 0).toLocaleString()} caratteri · ${_fmtDate(d.created_at)}</p>
       </div>
       <button onclick="deleteKnowledgeDoc('${d._id}')"
         class="text-slate-600 hover:text-red-400 transition-colors text-lg leading-none px-1 shrink-0">×</button>

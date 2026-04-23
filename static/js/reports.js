@@ -48,14 +48,14 @@ async function loadReportSummary(runId) {
     cardsEl.innerHTML = Object.entries(summary.verdicts || {}).map(([v, count]) => `
       <div class="glass rounded-xl p-3 text-center border ${verdictColors[v] || "text-slate-400 border-slate-700"}">
         <div class="text-xl font-bold">${count}</div>
-        <div class="text-[9px] mt-0.5">${v}</div>
+        <div class="text-xs mt-0.5">${v}</div>
       </div>
     `).join("");
 
     // Recommendations
     const recsEl = document.getElementById("report-recs");
     recsEl.innerHTML = (summary.recommendations || []).map(r => `
-      <li class="flex items-start gap-2 text-[11px] text-slate-400">
+      <li class="flex items-start gap-2 text-sm text-slate-400">
         <span class="text-blue-400 shrink-0 mt-0.5">›</span>
         <span>${escapeHtml(r)}</span>
       </li>

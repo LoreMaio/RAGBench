@@ -27,7 +27,7 @@ function _renderSettingsTargets() {
   if (!container) return;
 
   if (_settingsTargets.length === 0) {
-    container.innerHTML = '<p class="text-[11px] text-slate-600 italic">Nessun target configurato.</p>';
+    container.innerHTML = '<p class="text-sm text-slate-600 italic">Nessun target configurato.</p>';
     return;
   }
 
@@ -44,9 +44,9 @@ function _renderSettingsTargets() {
       <!-- Row 1: name + auth checkbox + remove -->
       <div class="flex items-center gap-2">
         <input type="text" value="${escapeHtml(t.name)}" placeholder="Nome (es. production)"
-          class="input-field flex-1 text-[11px]"
+          class="input-field flex-1 text-sm"
           oninput="updateSettingsTarget(${i},'name',this.value)">
-        <label class="flex items-center gap-1 text-[11px] text-slate-400">
+        <label class="flex items-center gap-1 text-sm text-slate-400">
           <input type="checkbox" ${t.require_auth !== false ? 'checked' : ''}
             onchange="updateSettingsTarget(${i},'require_auth',this.checked); _renderSettingsTargets()">
           Auth
@@ -57,21 +57,21 @@ function _renderSettingsTargets() {
 
       <!-- Row 2: base_url -->
       <input type="text" value="${escapeHtml(t.base_url || '')}" placeholder="Base URL (es. http://localhost:5000)"
-        class="input-field w-full text-[11px]"
+        class="input-field w-full text-sm"
         oninput="updateSettingsTarget(${i},'base_url',this.value)">
 
       <!-- Row 3: login_path (hidden for non-auth) + query_path -->
       ${isNoAuth || !t.require_auth ? `
       <input type="text" value="${escapeHtml(t.query_path || '/query/stream')}" placeholder="Query path (/query/stream)"
-        class="input-field w-full text-[11px]"
+        class="input-field w-full text-sm"
         oninput="updateSettingsTarget(${i},'query_path',this.value)">
       ` : `
       <div class="grid grid-cols-2 gap-2">
         <input type="text" value="${escapeHtml(t.login_path || '/login')}" placeholder="Login path (/login)"
-          class="input-field text-[11px]"
+          class="input-field text-sm"
           oninput="updateSettingsTarget(${i},'login_path',this.value)">
         <input type="text" value="${escapeHtml(t.query_path || '/query/stream')}" placeholder="Query path (/query/stream)"
-          class="input-field text-[11px]"
+          class="input-field text-sm"
           oninput="updateSettingsTarget(${i},'query_path',this.value)">
       </div>
       `}
@@ -79,8 +79,8 @@ function _renderSettingsTargets() {
       <!-- Row 4: auth_type + response_type -->
       <div class="grid grid-cols-2 gap-2">
         <div>
-          <label class="text-[10px] text-slate-500 block mb-0.5">Auth type</label>
-          <select class="input-field text-[11px] w-full"
+          <label class="text-xs text-slate-500 block mb-0.5">Auth type</label>
+          <select class="input-field text-sm w-full"
             onchange="updateSettingsTarget(${i},'auth_type',this.value); _renderSettingsTargets()">
             <option value="session_csrf" ${authType==='session_csrf'?'selected':''}>Session + CSRF</option>
             <option value="bearer_jwt"  ${authType==='bearer_jwt'?'selected':''}>Bearer JWT</option>
@@ -89,8 +89,8 @@ function _renderSettingsTargets() {
           </select>
         </div>
         <div>
-          <label class="text-[10px] text-slate-500 block mb-0.5">Risposta</label>
-          <select class="input-field text-[11px] w-full"
+          <label class="text-xs text-slate-500 block mb-0.5">Risposta</label>
+          <select class="input-field text-sm w-full"
             onchange="updateSettingsTarget(${i},'response_type',this.value); _renderSettingsTargets()">
             <option value="sse"  ${responseType==='sse'?'selected':''}>SSE streaming</option>
             <option value="json" ${responseType==='json'?'selected':''}>JSON</option>
@@ -102,17 +102,17 @@ function _renderSettingsTargets() {
       ${!isApiKey && !isNoAuth && t.require_auth !== false ? `
       <div class="grid grid-cols-2 gap-2">
         <input type="text" value="${escapeHtml(t.username || '')}" placeholder="Username override (opzionale)"
-          class="input-field text-[11px]"
+          class="input-field text-sm"
           oninput="updateSettingsTarget(${i},'username',this.value)">
         <input type="password" value="${escapeHtml(t.password || '')}" placeholder="Password"
-          class="input-field text-[11px]"
+          class="input-field text-sm"
           oninput="updateSettingsTarget(${i},'password',this.value)">
       </div>` : ''}
 
       <!-- Bearer JWT extra: token field -->
       ${isBearer && t.require_auth !== false ? `
       <input type="text" value="${escapeHtml(t.bearer_token_field || 'access_token')}" placeholder="Campo token nella risposta (es. access_token)"
-        class="input-field w-full text-[11px]"
+        class="input-field w-full text-sm"
         oninput="updateSettingsTarget(${i},'bearer_token_field',this.value)">
       ` : ''}
 
@@ -120,17 +120,17 @@ function _renderSettingsTargets() {
       ${isApiKey && t.require_auth !== false ? `
       <div class="grid grid-cols-2 gap-2">
         <input type="text" value="${escapeHtml(t.api_key || '')}" placeholder="API Key"
-          class="input-field text-[11px]"
+          class="input-field text-sm"
           oninput="updateSettingsTarget(${i},'api_key',this.value)">
         <input type="text" value="${escapeHtml(t.api_key_header || 'X-API-Key')}" placeholder="Header (es. X-API-Key)"
-          class="input-field text-[11px]"
+          class="input-field text-sm"
           oninput="updateSettingsTarget(${i},'api_key_header',this.value)">
       </div>` : ''}
 
       <!-- JSON response: answer field path -->
       ${isJson ? `
       <input type="text" value="${escapeHtml(t.response_answer_field || 'answer')}" placeholder="Campo risposta JSON (es. answer o response.text)"
-        class="input-field w-full text-[11px]"
+        class="input-field w-full text-sm"
         oninput="updateSettingsTarget(${i},'response_answer_field',this.value)">
       ` : ''}
     </div>`;
@@ -167,7 +167,7 @@ function _renderRoleCredentials() {
 
   const roles = Object.keys(_roleCredentials);
   if (roles.length === 0) {
-    container.innerHTML = '<p class="text-[11px] text-slate-600 italic">Nessun ruolo disponibile.</p>';
+    container.innerHTML = '<p class="text-sm text-slate-600 italic">Nessun ruolo disponibile.</p>';
     return;
   }
 
@@ -175,12 +175,12 @@ function _renderRoleCredentials() {
     const creds = _roleCredentials[role] || {};
     return `
       <div class="flex items-center gap-2">
-        <span class="text-[11px] text-slate-400 w-20 shrink-0">${escapeHtml(role)}</span>
+        <span class="text-sm text-slate-400 w-20 shrink-0">${escapeHtml(role)}</span>
         <input type="text" value="${escapeHtml(creds.username || "")}" placeholder="username"
-          class="input-field flex-1 text-[11px]"
+          class="input-field flex-1 text-sm"
           oninput="updateRoleCredential('${role}','username',this.value)">
         <input type="password" value="${escapeHtml(creds.password || "")}" placeholder="password"
-          class="input-field flex-1 text-[11px]"
+          class="input-field flex-1 text-sm"
           oninput="updateRoleCredential('${role}','password',this.value)">
       </div>`;
   }).join("");
@@ -217,8 +217,8 @@ function _renderLlmSettings() {
 
   form.innerHTML = `
     <div>
-      <label class="text-[10px] text-slate-500 block mb-1">Provider LLM</label>
-      <select class="input-field text-[11px] w-full" id="llm-provider"
+      <label class="text-xs text-slate-500 block mb-1">Provider LLM</label>
+      <select class="input-field text-sm w-full" id="llm-provider"
         onchange="_llmSettings.llm_provider=this.value; _renderLlmSettings()">
         <option value="ollama" ${!isGoogle ? "selected" : ""}>Ollama (locale)</option>
         <option value="google" ${isGoogle  ? "selected" : ""}>Google Gemini (cloud)</option>
@@ -228,61 +228,61 @@ function _renderLlmSettings() {
     ${!isGoogle ? `
     <div class="grid grid-cols-2 gap-2">
       <div>
-        <label class="text-[10px] text-slate-500 block mb-1">Ollama URL</label>
+        <label class="text-xs text-slate-500 block mb-1">Ollama URL</label>
         <input type="text" value="${escapeHtml(s.ollama_base_url || 'http://localhost:11434')}"
-          class="input-field text-[11px] w-full"
+          class="input-field text-sm w-full"
           oninput="_llmSettings.ollama_base_url=this.value">
       </div>
       <div>
-        <label class="text-[10px] text-slate-500 block mb-1">Modello Ollama</label>
+        <label class="text-xs text-slate-500 block mb-1">Modello Ollama</label>
         <input type="text" value="${escapeHtml(s.ollama_model || 'llama3.2')}"
-          class="input-field text-[11px] w-full"
+          class="input-field text-sm w-full"
           oninput="_llmSettings.ollama_model=this.value">
       </div>
     </div>` : `
     <div class="grid grid-cols-2 gap-2">
       <div>
-        <label class="text-[10px] text-slate-500 block mb-1">Google API Key</label>
+        <label class="text-xs text-slate-500 block mb-1">Google API Key</label>
         <input type="password" value="${escapeHtml(s.google_api_key || '')}"
-          class="input-field text-[11px] w-full"
+          class="input-field text-sm w-full"
           oninput="_llmSettings.google_api_key=this.value">
       </div>
       <div>
-        <label class="text-[10px] text-slate-500 block mb-1">Modello (nome)</label>
+        <label class="text-xs text-slate-500 block mb-1">Modello (nome)</label>
         <input type="text" value="${escapeHtml(s.google_model || 'gemini-2.0-flash')}"
-          class="input-field text-[11px] w-full"
+          class="input-field text-sm w-full"
           oninput="_llmSettings.google_model=this.value">
       </div>
     </div>
     <div>
-      <label class="text-[10px] text-slate-500 block mb-1">Endpoint URL <span class="text-slate-600">(sovrascrive il nome modello — lascia vuoto per usare il default)</span></label>
+      <label class="text-xs text-slate-500 block mb-1">Endpoint URL <span class="text-slate-600">(sovrascrive il nome modello — lascia vuoto per usare il default)</span></label>
       <input type="text" value="${escapeHtml(s.gemini_url || '')}"
         placeholder="es. https://generativelanguage.googleapis.com/v1beta/models/gemma-4-31b-it:generateContent"
-        class="input-field text-[11px] w-full"
+        class="input-field text-sm w-full"
         oninput="_llmSettings.gemini_url=this.value">
     </div>`}
 
     <div class="grid grid-cols-2 gap-2">
       <div>
-        <label class="text-[10px] text-slate-500 block mb-1">Modello generazione (override)</label>
+        <label class="text-xs text-slate-500 block mb-1">Modello generazione (override)</label>
         <input type="text" value="${escapeHtml(s.question_gen_model || '')}"
           placeholder="lascia vuoto per usare il modello base"
-          class="input-field text-[11px] w-full"
+          class="input-field text-sm w-full"
           oninput="_llmSettings.question_gen_model=this.value">
       </div>
       <div>
-        <label class="text-[10px] text-slate-500 block mb-1">Modello valutazione (override)</label>
+        <label class="text-xs text-slate-500 block mb-1">Modello valutazione (override)</label>
         <input type="text" value="${escapeHtml(s.evaluator_model || '')}"
           placeholder="lascia vuoto per usare il modello base"
-          class="input-field text-[11px] w-full"
+          class="input-field text-sm w-full"
           oninput="_llmSettings.evaluator_model=this.value">
       </div>
     </div>
 
     <div class="flex items-center gap-3">
-      <label class="text-[10px] text-slate-500">Temperature valutazione</label>
+      <label class="text-xs text-slate-500">Temperature valutazione</label>
       <input type="number" step="0.05" min="0" max="1" value="${escapeHtml(String(s.eval_temperature || '0.2'))}"
-        class="input-field w-20 text-[11px]"
+        class="input-field w-20 text-sm"
         oninput="_llmSettings.eval_temperature=this.value">
     </div>
   `;
@@ -290,21 +290,21 @@ function _renderLlmSettings() {
 
 async function testLlmConnection() {
   const msg = document.getElementById("llm-test-msg");
-  msg.className = "text-[11px] text-slate-400";
+  msg.className = "text-sm text-slate-400";
   msg.textContent = "Test in corso…";
   msg.classList.remove("hidden");
   try {
     const res = await API.post("/api/settings/test-llm", {});
     if (res.ok) {
-      msg.className = "text-[11px] text-green-400";
+      msg.className = "text-sm text-green-400";
       msg.textContent = `✓ OK — risposta: "${(res.response || "").slice(0, 60)}"`;
     } else {
-      msg.className = "text-[11px] text-red-400";
+      msg.className = "text-sm text-red-400";
       msg.textContent = `✗ ${res.error}`;
       console.error("LLM test detail:", res.detail);
     }
   } catch (e) {
-    msg.className = "text-[11px] text-red-400";
+    msg.className = "text-sm text-red-400";
     msg.textContent = `✗ ${e.message}`;
   }
 }

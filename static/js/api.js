@@ -42,7 +42,7 @@ function closeModal(id) {
 
 function toast(msg, ok = true) {
   const el = document.createElement("div");
-  el.className = `fixed bottom-4 right-4 glass rounded-xl px-4 py-2 text-[11px] font-mono border z-50 ${
+  el.className = `fixed bottom-4 right-4 glass rounded-xl px-4 py-2 text-sm font-mono border z-50 ${
     ok ? "text-green-400 border-green-500/20" : "text-red-400 border-red-500/20"
   }`;
   el.textContent = msg;

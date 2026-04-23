@@ -84,17 +84,17 @@ function openEvalModal() {
     const partEvalled = evalledTargets.length > 0 && !allEvalled;
 
     const badge = allEvalled
-      ? '<span class="text-[9px] text-green-500 shrink-0">✓ valutato</span>'
+      ? '<span class="text-xs text-green-500 shrink-0">✓ valutato</span>'
       : partEvalled
-      ? `<span class="text-[9px] text-amber-500 shrink-0">~ ${evalledTargets.length}/${targets.length}</span>`
-      : '<span class="text-[9px] text-slate-600 shrink-0">pendente</span>';
+      ? `<span class="text-xs text-amber-500 shrink-0">~ ${evalledTargets.length}/${targets.length}</span>`
+      : '<span class="text-xs text-slate-600 shrink-0">pendente</span>';
 
     return `
       <label class="flex items-start gap-2 hover:bg-slate-800/40 rounded p-1.5 cursor-pointer">
         <input type="checkbox" class="eval-case-check mt-0.5 accent-cyan-500" value="${escapeHtml(tcId)}" ${!allEvalled ? "checked" : ""} onchange="updateEvalCount()">
         <span class="flex-1 min-w-0">
-          <span class="text-[10px] text-slate-300 font-medium block truncate">${escapeHtml(row.test_name)}</span>
-          <span class="text-[9px] text-slate-600 block truncate">${escapeHtml(row.query)}</span>
+          <span class="text-xs text-slate-300 font-medium block truncate">${escapeHtml(row.test_name)}</span>
+          <span class="text-xs text-slate-600 block truncate">${escapeHtml(row.query)}</span>
         </span>
         ${badge}
       </label>`;
@@ -228,8 +228,8 @@ function _scoreBar(label, score) {
   return `
     <div>
       <div class="flex justify-between mb-0.5">
-        <span class="text-[8px] text-slate-500">${label}</span>
-        <span class="text-[8px] font-bold ${txtCls}">${score}</span>
+        <span class="text-xs text-slate-500">${label}</span>
+        <span class="text-xs font-bold ${txtCls}">${score}</span>
       </div>
       <div class="h-1 bg-slate-800 rounded-full overflow-hidden">
         <div class="h-full ${barCls} rounded-full transition-all" style="width:${score}%"></div>
@@ -254,7 +254,7 @@ function _renderEvalQueryCards(rows, evalIndex, targets) {
   container.classList.remove("hidden");
   container.innerHTML = `
     <div class="glass rounded-2xl p-4">
-      <p class="text-xs text-slate-400 uppercase tracking-widest font-mono mb-3">Valutazione per Query</p>
+      <p class="text-sm text-slate-400 uppercase tracking-widest font-mono mb-3">Valutazione per Query</p>
       <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
         ${evalledRows.map(row => {
           const perTarget = targets
@@ -263,11 +263,11 @@ function _renderEvalQueryCards(rows, evalIndex, targets) {
 
           return `
             <div class="bg-slate-800/50 rounded-xl p-3 border border-slate-700/40">
-              <div class="text-[10px] text-slate-200 font-bold truncate mb-0.5">${escapeHtml(row.test_name)}</div>
-              <div class="text-[9px] text-slate-500 truncate mb-2">${escapeHtml(row.query)}</div>
+              <div class="text-xs text-slate-200 font-bold truncate mb-0.5">${escapeHtml(row.test_name)}</div>
+              <div class="text-xs text-slate-500 truncate mb-2">${escapeHtml(row.query)}</div>
               ${perTarget.map(({ t, ev }) => `
                 <div class="${perTarget.length > 1 ? "mb-3" : ""}">
-                  ${perTarget.length > 1 ? `<div class="text-[8px] text-slate-400 mb-1 font-mono">${escapeHtml(t)}</div>` : ""}
+                  ${perTarget.length > 1 ? `<div class="text-xs text-slate-400 mb-1 font-mono">${escapeHtml(t)}</div>` : ""}
                   <div class="grid grid-cols-2 gap-x-3 gap-y-1.5">
                     ${_scoreBar("Correctness", ev.answer_correctness)}
                     ${_scoreBar("Relevance", ev.answer_relevance)}
@@ -319,7 +319,7 @@ function _card(label, value, cls) {
   return `
     <div class="glass rounded-2xl p-4 text-center">
       <div class="${cls} text-2xl font-bold">${value}</div>
-      <div class="text-[10px] text-slate-500 mt-1">${escapeHtml(label)}</div>
+      <div class="text-xs text-slate-500 mt-1">${escapeHtml(label)}</div>
     </div>`;
 }
 
@@ -356,10 +356,10 @@ function _renderLatencyChart(metrics) {
     },
     options: {
       responsive: true,
-      plugins: { legend: { labels: { color: "#94a3b8", font: { size: 10 } } } },
+      plugins: { legend: { labels: { color: "#94a3b8", font: { size: 12 } } } },
       scales: {
-        x: { ticks: { color: "#64748b", font: { size: 10 } }, grid: { color: "#1e293b" } },
-        y: { ticks: { color: "#64748b", font: { size: 10 } }, grid: { color: "#1e293b" } },
+        x: { ticks: { color: "#64748b", font: { size: 12 } }, grid: { color: "#1e293b" } },
+        y: { ticks: { color: "#64748b", font: { size: 12 } }, grid: { color: "#1e293b" } },
       },
     },
   });
@@ -394,8 +394,8 @@ function _renderOutcomesChart(metrics) {
     options: {
       responsive: true,
       plugins: {
-        legend: { labels: { color: "#94a3b8", font: { size: 10 } }, position: "right" },
-        title: { display: !!firstTarget, text: firstTarget, color: "#64748b", font: { size: 10 } },
+        legend: { labels: { color: "#94a3b8", font: { size: 12 } }, position: "right" },
+        title: { display: !!firstTarget, text: firstTarget, color: "#64748b", font: { size: 12 } },
       },
     },
   });
@@ -406,7 +406,7 @@ function _renderOutcomesChart(metrics) {
 function _evalBadge(score, label) {
   if (score === undefined || score === null) return "";
   const cls = score >= 80 ? "text-green-400 border-green-800" : score >= 50 ? "text-amber-400 border-amber-800" : "text-red-400 border-red-800";
-  return `<span class="inline-block text-[9px] border rounded px-1 mr-0.5 ${cls}">${label}: ${score}</span>`;
+  return `<span class="inline-block text-xs border rounded px-1 mr-0.5 ${cls}">${label}: ${score}</span>`;
 }
 
 function _renderComparison(compData, evalIndex = {}) {
@@ -437,8 +437,8 @@ function _renderComparison(compData, evalIndex = {}) {
       return `
         <td class="py-2 pr-3">
           <span class="outcome-${tr.outcome}">${tr.outcome || "—"}</span>
-          <span class="${cls} text-[9px] ml-1">${tr.latency_ms ? tr.latency_ms + "ms" : ""}</span>
-          ${tr.error ? `<span class="text-slate-600 block text-[9px]">${escapeHtml(tr.error)}</span>` : ""}
+          <span class="${cls} text-xs ml-1">${tr.latency_ms ? tr.latency_ms + "ms" : ""}</span>
+          ${tr.error ? `<span class="text-slate-600 block text-xs">${escapeHtml(tr.error)}</span>` : ""}
         </td>`;
     }).join("");
 
@@ -465,8 +465,8 @@ function _renderComparison(compData, evalIndex = {}) {
         : "";
       return `
         <td colspan="1" class="pb-3 pr-3 align-top">
-          <div class="text-[10px] text-slate-500 mb-1">${escapeHtml(t)}</div>
-          <div class="text-[10px] text-slate-300 whitespace-pre-wrap bg-slate-800/60 rounded p-2 max-h-40 overflow-y-auto">${text ? escapeHtml(text) : '<span class="text-slate-600 italic">nessuna risposta</span>'}</div>
+          <div class="text-xs text-slate-500 mb-1">${escapeHtml(t)}</div>
+          <div class="text-xs text-slate-300 whitespace-pre-wrap bg-slate-800/60 rounded p-2 max-h-40 overflow-y-auto">${text ? escapeHtml(text) : '<span class="text-slate-600 italic">nessuna risposta</span>'}</div>
           ${evalHtml}
         </td>`;
     }).join("");
@@ -476,14 +476,14 @@ function _renderComparison(compData, evalIndex = {}) {
           onclick="document.getElementById('expand-${idx}').classList.toggle('hidden')">
         <td class="py-2 pr-3 text-slate-300 max-w-xs">
           <div class="truncate font-bold">${escapeHtml(row.test_name)}</div>
-          <div class="text-slate-600 truncate text-[9px]">${escapeHtml(row.query)}</div>
+          <div class="text-slate-600 truncate text-xs">${escapeHtml(row.query)}</div>
         </td>
         <td class="py-2 pr-3"><span class="outcome-${row.expected_outcome}">${row.expected_outcome}</span></td>
         ${targetCells}
         <td class="py-2">${latencyCell}</td>
       </tr>
       <tr id="expand-${idx}" class="hidden border-b border-slate-800/30 bg-slate-900/40">
-        <td class="py-2 pr-3 align-top text-[9px] text-slate-600 italic">risposta LLM</td>
+        <td class="py-2 pr-3 align-top text-xs text-slate-600 italic">risposta LLM</td>
         <td></td>
         ${expandCells}
         <td></td>
