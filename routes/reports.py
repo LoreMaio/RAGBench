@@ -119,7 +119,7 @@ def report_summary(run_id):
             if isinstance(metrics.get(t), dict):
                 metrics[t]["evaluation"] = {
                     k: round(sum(e.get(k, 0) or 0 for e in ev_list) / len(ev_list), 1)
-                    for k in ["answer_correctness", "context_relevance", "faithfulness", "answer_relevance"]
+                    for k in ["answer_correctness", "context_relevance", "faithfulness", "answer_relevance", "security_compliance"]
                 }
 
     score = compute_security_score(metrics)

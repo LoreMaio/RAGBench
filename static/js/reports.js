@@ -196,9 +196,9 @@ function _renderReportRadarChart(metrics) {
   if (!ctx || !wrap) return;
   if (_reportRadarChart) { _reportRadarChart.destroy(); _reportRadarChart = null; }
 
-  const ev_keys   = ["answer_correctness", "context_relevance", "faithfulness", "answer_relevance"];
-  const ev_labels = ["Correctness", "Ctx Relevance", "Faithfulness", "Answer Rel."];
-  const palette   = ["#60a5fa", "#4ade80", "#f472b6", "#fb923c"];
+  const ev_keys   = ["answer_correctness", "context_relevance", "faithfulness", "answer_relevance", "security_compliance"];
+  const ev_labels = ["Correctness", "Ctx Relevance", "Faithfulness", "Answer Rel.", "Sec. Compliance"];
+  const palette   = ["#60a5fa", "#4ade80", "#f472b6", "#fb923c", "#a78bfa"];
 
   const targets = Object.keys(metrics).filter(t =>
     t !== "security_effectiveness" && metrics[t]?.evaluation

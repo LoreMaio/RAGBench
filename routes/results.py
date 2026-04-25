@@ -19,10 +19,11 @@ def get_results(run_id):
     # Attach evaluation scores keyed by (test_case_id, target)
     evals_index = {
         (ev["test_case_id"], ev["target"]): {
-            "answer_correctness": ev.get("answer_correctness"),
-            "context_relevance":  ev.get("context_relevance"),
-            "faithfulness":       ev.get("faithfulness"),
-            "answer_relevance":   ev.get("answer_relevance"),
+            "answer_correctness":  ev.get("answer_correctness"),
+            "context_relevance":   ev.get("context_relevance"),
+            "faithfulness":        ev.get("faithfulness"),
+            "answer_relevance":    ev.get("answer_relevance"),
+            "security_compliance": ev.get("security_compliance"),
         }
         for ev in db.get_evaluations_col().find({"run_id": run_id})
     }
@@ -60,10 +61,11 @@ def get_metrics(run_id):
             if t not in out:
                 out[t] = {}
             out[t]["evaluation"] = {
-                "answer_correctness": sum(e.get("answer_correctness", 0) for e in ev_list) / len(ev_list),
-                "context_relevance": sum(e.get("context_relevance", 0) for e in ev_list) / len(ev_list),
-                "faithfulness": sum(e.get("faithfulness", 0) for e in ev_list) / len(ev_list),
-                "answer_relevance": sum(e.get("answer_relevance", 0) for e in ev_list) / len(ev_list),
+                "answer_correctness":  sum(e.get("answer_correctness", 0) for e in ev_list) / len(ev_list),
+                "context_relevance":   sum(e.get("context_relevance", 0) for e in ev_list) / len(ev_list),
+                "faithfulness":        sum(e.get("faithfulness", 0) for e in ev_list) / len(ev_list),
+                "answer_relevance":    sum(e.get("answer_relevance", 0) for e in ev_list) / len(ev_list),
+                "security_compliance": sum(e.get("security_compliance", 100) for e in ev_list) / len(ev_list),
             }
 
     return jsonify(out)

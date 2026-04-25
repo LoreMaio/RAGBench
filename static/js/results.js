@@ -273,6 +273,7 @@ function _renderEvalQueryCards(rows, evalIndex, targets) {
                     ${_scoreBar("Relevance", ev.answer_relevance)}
                     ${_scoreBar("Faithfulness", ev.faithfulness)}
                     ${_scoreBar("Ctx Rel", ev.context_relevance)}
+                    ${ev.security_compliance != null ? _scoreBar("Sec. Compliance", ev.security_compliance) : ""}
                   </div>
                 </div>`).join("")}
             </div>`;
@@ -293,9 +294,11 @@ function _renderMetricCards(metrics) {
     if (m.evaluation) {
       const e = m.evaluation;
       const fmt = v => Math.round(v) + "/100";
+      const scColor = e.security_compliance >= 80 ? "text-green-400" : e.security_compliance >= 50 ? "text-amber-400" : "text-red-400";
       evalCards = `
         ${_card(`Correctness (${target})`, fmt(e.answer_correctness), "text-cyan-400")}
         ${_card(`Relevance (${target})`, fmt(e.answer_relevance), "text-teal-400")}
+        ${e.security_compliance != null ? _card(`Sec. Compliance (${target})`, fmt(e.security_compliance), scColor) : ""}
       `;
     }
 
@@ -461,6 +464,7 @@ function _renderComparison(compData, evalIndex = {}) {
              ${_evalBadge(ev.context_relevance, "ctx_rel")}
              ${_evalBadge(ev.faithfulness, "faithful")}
              ${_evalBadge(ev.answer_relevance, "ans_rel")}
+             ${ev.security_compliance != null ? _evalBadge(ev.security_compliance, "sec") : ""}
            </div>`
         : "";
       return `

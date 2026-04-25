@@ -53,10 +53,11 @@ def _load_run_for_compare(run_id_str: str) -> dict | None:
         tc_id = str(ev.get("test_case_id", ""))
         t = ev.get("target", "unknown")
         eval_by_key[(tc_id, t)] = {
-            "answer_correctness": ev.get("answer_correctness"),
-            "context_relevance":  ev.get("context_relevance"),
-            "faithfulness":       ev.get("faithfulness"),
-            "answer_relevance":   ev.get("answer_relevance"),
+            "answer_correctness":  ev.get("answer_correctness"),
+            "context_relevance":   ev.get("context_relevance"),
+            "faithfulness":        ev.get("faithfulness"),
+            "answer_relevance":    ev.get("answer_relevance"),
+            "security_compliance": ev.get("security_compliance"),
         }
         eval_by_target.setdefault(t, []).append(ev)
 
@@ -64,7 +65,7 @@ def _load_run_for_compare(run_id_str: str) -> dict | None:
     for t, ev_list in eval_by_target.items():
         metrics.setdefault(t, {})["evaluation"] = {
             k: round(sum(e.get(k, 0) or 0 for e in ev_list) / len(ev_list), 1)
-            for k in ["answer_correctness", "context_relevance", "faithfulness", "answer_relevance"]
+            for k in ["answer_correctness", "context_relevance", "faithfulness", "answer_relevance", "security_compliance"]
         }
 
     # Build per-test-case rows (keyed by test_case_id, grouped across targets)

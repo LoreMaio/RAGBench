@@ -188,8 +188,8 @@ def build_html(runs: list[dict]) -> str:
     n_runs    = len(runs)
     labels    = [r.get("name", f"Run {i+1}") for i, r in enumerate(runs)]
     now_str   = datetime.utcnow().strftime("%Y-%m-%d %H:%M UTC")
-    ev_keys   = ["answer_correctness", "context_relevance", "faithfulness", "answer_relevance"]
-    ev_labels = ["Correctness", "Ctx Relevance", "Faithfulness", "Answer Rel."]
+    ev_keys   = ["answer_correctness", "context_relevance", "faithfulness", "answer_relevance", "security_compliance"]
+    ev_labels = ["Correctness", "Ctx Relevance", "Faithfulness", "Answer Rel.", "Sec. Compliance"]
 
     # Primary target per run (prefer "secure", else first available)
     def _primary(run):
@@ -265,10 +265,11 @@ def build_html(runs: list[dict]) -> str:
         runs[i].get("metrics",{}).get(primaries[i],{}).get("p95_latency")
         for i in range(n_runs)
     ]
-    corr_vals  = [runs[i].get("metrics",{}).get(primaries[i],{}).get("evaluation",{}).get("answer_correctness")  for i in range(n_runs)]
-    faith_vals = [runs[i].get("metrics",{}).get(primaries[i],{}).get("evaluation",{}).get("faithfulness")        for i in range(n_runs)]
-    crel_vals  = [runs[i].get("metrics",{}).get(primaries[i],{}).get("evaluation",{}).get("context_relevance")   for i in range(n_runs)]
-    arel_vals  = [runs[i].get("metrics",{}).get(primaries[i],{}).get("evaluation",{}).get("answer_relevance")    for i in range(n_runs)]
+    corr_vals  = [runs[i].get("metrics",{}).get(primaries[i],{}).get("evaluation",{}).get("answer_correctness")   for i in range(n_runs)]
+    faith_vals = [runs[i].get("metrics",{}).get(primaries[i],{}).get("evaluation",{}).get("faithfulness")         for i in range(n_runs)]
+    crel_vals  = [runs[i].get("metrics",{}).get(primaries[i],{}).get("evaluation",{}).get("context_relevance")    for i in range(n_runs)]
+    arel_vals  = [runs[i].get("metrics",{}).get(primaries[i],{}).get("evaluation",{}).get("answer_relevance")     for i in range(n_runs)]
+    secc_vals  = [runs[i].get("metrics",{}).get(primaries[i],{}).get("evaluation",{}).get("security_compliance")  for i in range(n_runs)]
 
     agg_rows = ""
     for i in range(n_runs):
@@ -286,10 +287,11 @@ def build_html(runs: list[dict]) -> str:
             agg_rows += _td_best(faith_vals, faith_vals[i], True)
             agg_rows += _td_best(crel_vals, crel_vals[i], True)
             agg_rows += _td_best(arel_vals, arel_vals[i], True)
+            agg_rows += _td_best(secc_vals, secc_vals[i], True)
         agg_rows += "</tr>"
 
     sec_cols  = "<th>Prot. Rate ↑</th><th>False Neg ↓</th>" if has_security else ""
-    eval_cols = "<th>Correctness ↑</th><th>Faithfulness ↑</th><th>Ctx Rel ↑</th><th>Ans Rel ↑</th>" if has_eval else ""
+    eval_cols = "<th>Correctness ↑</th><th>Faithfulness ↑</th><th>Ctx Rel ↑</th><th>Ans Rel ↑</th><th>Sec. Compliance ↑</th>" if has_eval else ""
 
     # ── 3. Per-test data ──────────────────────────────────────────────────────
     all_tests: list[dict] = []
