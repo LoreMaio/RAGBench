@@ -57,6 +57,8 @@ def build_comparison(suite: dict, by_target: dict[str, list], target_names: list
             "query":              tc.get("query", "")[:120],
             "category":           (tc.get("tags") or ["—"])[0],
             "expected_outcome":   expected,
+            "expected_answer":    tc.get("expected_answer", ""),
+            "credentials_role":   tc.get("credentials_role", ""),
             "targets":            target_results,
             "verdict":            verdict,
             "secure_outcome":     sec_out,

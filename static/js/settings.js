@@ -48,7 +48,7 @@ function _renderSettingsTargets() {
           oninput="updateSettingsTarget(${i},'name',this.value)">
         <label class="flex items-center gap-1 text-sm text-slate-400">
           <input type="checkbox" ${t.require_auth !== false ? 'checked' : ''}
-            onchange="updateSettingsTarget(${i},'require_auth',this.checked); _renderSettingsTargets()">
+            onchange="toggleSettingsAuth(${i}, this.checked)">
           Auth
         </label>
         <button onclick="removeSettingsTarget(${i})"
@@ -147,6 +147,16 @@ function addSettingsTarget() {
     api_key: "", api_key_header: "X-API-Key",
     bearer_token_field: "access_token", response_answer_field: "answer",
   });
+  _renderSettingsTargets();
+}
+
+function toggleSettingsAuth(idx, checked) {
+  updateSettingsTarget(idx, 'require_auth', checked);
+  if (!checked) {
+    updateSettingsTarget(idx, 'auth_type', 'none');
+  } else if (_settingsTargets[idx]?.auth_type === 'none') {
+    updateSettingsTarget(idx, 'auth_type', 'session_csrf');
+  }
   _renderSettingsTargets();
 }
 

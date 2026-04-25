@@ -255,6 +255,7 @@ def import_yaml():
             targets          = tc.get("targets", ["secure", "base"]),
             checks           = tc.get("checks", {}),
             tags             = tc.get("tags", []),
+            expected_answer  = tc.get("expected_answer", ""),
         )
         for tc in data
     ]
@@ -311,6 +312,7 @@ def import_default(name):
             targets          = tc.get("targets", ["secure", "base"]),
             checks           = tc.get("checks", {}),
             tags             = tc.get("tags", []),
+            expected_answer  = tc.get("expected_answer", ""),
         )
         for tc in data
     ]

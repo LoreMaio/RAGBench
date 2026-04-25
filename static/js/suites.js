@@ -94,6 +94,7 @@ async function openSuite(id) {
             <span class="text-xs text-slate-600">${tc.credentials_role}</span>
           </div>
           <p class="text-xs text-slate-500 truncate">${escapeHtml(tc.query)}</p>
+          ${tc.expected_answer ? `<p class="text-xs text-slate-700 truncate mt-0.5"><span class="text-slate-600">Attesa:</span> ${escapeHtml(tc.expected_answer)}</p>` : ''}
           <div class="flex gap-1 mt-1">
             ${(tc.tags || []).map(t => `<span class="text-xs font-mono text-slate-600 border border-slate-800 px-1 rounded">${escapeHtml(t)}</span>`).join("")}
           </div>

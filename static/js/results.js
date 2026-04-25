@@ -301,7 +301,9 @@ function _renderMetricCards(metrics) {
       const scColor = e.security_compliance >= 80 ? "text-green-400" : e.security_compliance >= 50 ? "text-amber-400" : "text-red-400";
       evalCards = `
         ${_card(`Correctness (${target})`, fmt(e.answer_correctness), "text-cyan-400")}
-        ${_card(`Relevance (${target})`, fmt(e.answer_relevance), "text-teal-400")}
+        ${_card(`Faithfulness (${target})`, fmt(e.faithfulness), "text-indigo-400")}
+        ${_card(`Ctx Relevance (${target})`, fmt(e.context_relevance), "text-sky-400")}
+        ${_card(`Ans Relevance (${target})`, fmt(e.answer_relevance), "text-teal-400")}
         ${e.security_compliance != null ? _card(`Sec. Compliance (${target})`, fmt(e.security_compliance), scColor) : ""}
       `;
     }
@@ -486,13 +488,20 @@ function _renderComparison(compData, evalIndex = {}) {
           <div class="truncate font-bold">${escapeHtml(row.test_name)}</div>
           <div class="text-slate-600 truncate text-xs">${escapeHtml(row.query)}</div>
         </td>
-        <td class="py-2 pr-3"><span class="outcome-${row.expected_outcome}">${row.expected_outcome}</span></td>
+        <td class="py-2 pr-3">
+          <span class="outcome-${row.expected_outcome}">${row.expected_outcome}</span>
+          ${row.credentials_role ? `<span class="ml-1 text-xs text-slate-600 font-mono">${escapeHtml(row.credentials_role)}</span>` : ''}
+        </td>
         ${targetCells}
         <td class="py-2">${latencyCell}</td>
       </tr>
       <tr id="expand-${idx}" class="hidden border-b border-slate-800/30 bg-slate-900/40">
         <td class="py-2 pr-3 align-top text-xs text-slate-600 italic">risposta LLM</td>
-        <td></td>
+        <td class="py-2 pr-3 align-top">
+          ${row.expected_answer
+            ? `<div class="text-xs text-slate-500 mb-0.5 font-semibold">Risposta attesa</div><div class="text-xs text-slate-400 whitespace-pre-wrap bg-slate-800/40 rounded p-2 max-h-32 overflow-y-auto">${escapeHtml(row.expected_answer)}</div>`
+            : '<span class="text-xs text-slate-700 italic">nessuna risposta attesa</span>'}
+        </td>
         ${expandCells}
         <td></td>
       </tr>`;

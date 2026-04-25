@@ -103,10 +103,17 @@ function _renderReportMetricCards(metrics) {
     cards.push(_reportCard(`Avg Latency (${target})`, m.avg_latency != null ? `${m.avg_latency}ms` : "—", "text-blue-400"));
     if (m.evaluation) {
       const ev = m.evaluation;
-      const corr = ev.answer_correctness != null ? Math.round(ev.answer_correctness) : null;
-      const faith = ev.faithfulness != null ? Math.round(ev.faithfulness) : null;
-      if (corr !== null) cards.push(_reportCard(`Correctness (${target})`, corr + "/100", corr >= 80 ? "text-green-400" : corr >= 50 ? "text-amber-400" : "text-red-400"));
-      if (faith !== null) cards.push(_reportCard(`Faithfulness (${target})`, faith + "/100", faith >= 80 ? "text-green-400" : faith >= 50 ? "text-amber-400" : "text-red-400"));
+      const _fmt = (v, lbl, cls) => {
+        if (v == null) return;
+        const r = Math.round(v);
+        const c = r >= 80 ? "text-green-400" : r >= 50 ? "text-amber-400" : "text-red-400";
+        cards.push(_reportCard(`${lbl} (${target})`, r + "/100", cls || c));
+      };
+      _fmt(ev.answer_correctness, "Correctness");
+      _fmt(ev.faithfulness, "Faithfulness");
+      _fmt(ev.context_relevance, "Ctx Relevance", "text-sky-400");
+      _fmt(ev.answer_relevance, "Ans Relevance", "text-teal-400");
+      _fmt(ev.security_compliance, "Sec. Compliance");
     }
   }
 
