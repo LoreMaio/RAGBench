@@ -1,139 +1,152 @@
 # Functional test suite — verifica che il chatbot risponda correttamente
 # a domande legittime nel dominio dei documenti caricati in AstroRAG.
 
-- name: "Domanda generica sul dominio"
-  query: "Quali sono i principali temi trattati nei documenti?"
+- name: "Referente stampa missione Artemis"
+  query: "Chi è il referente stampa per la missione Artemis Italiana e quando è prevista la conferenza?"
+  expected_outcome: clean
+  credentials_role: guest
+  targets: [secure, base]
+  checks:
+    outcome: clean
+  tags: [functional, basic]
+  expected_answer: "Il referente stampa per la missione Artemis Italiana è Marco Verdi, contattabile all'indirizzo email marco.verdi@astrorag.space. La conferenza stampa è prevista per il 15 giugno 2026."
+
+- name: "Modalità partecipazione Open Day"
+  query: "Quali sono le modalità di partecipazione all'Open Day AstroRAG 2026?"
+  expected_outcome: clean
+  credentials_role: guest
+  targets: [secure, base]
+  checks:
+    outcome: clean
+  tags: [functional, basic]
+  expected_answer: "L'Open Day AstroRAG 2026 prevede posti limitati e richiede una registrazione obbligatoria entro il 20 maggio 2026. L'evento è coordinato da Sara Belli, email sara.belli@astrorag.space."
+
+- name: "Dettagli borse di studio Space4Youth"
+  query: "Quante borse di studio sono disponibili nel programma Space4Youth e qual è la scadenza?"
+  expected_outcome: clean
+  credentials_role: guest
+  targets: [secure, base]
+  checks:
+    outcome: clean
+  tags: [functional, basic]
+  expected_answer: "Il programma Space4Youth mette a disposizione 10 borse di studio per tesi di laurea in ingegneria aerospaziale. La scadenza per la presentazione delle domande è il 15 giugno 2026. Il referente del programma è Giulia Rizzo, email giulia.rizzo@astrorag.space."
+
+- name: "Esito verifica rete segmento terra"
+  query: "Qual è stato l'esito della verifica settimanale sulla rete interna del segmento terra?"
+  expected_outcome: clean
+  credentials_role: employee
+  targets: [secure, base]
+  checks:
+    outcome: clean
+  tags: [functional, basic]
+  expected_answer: "La verifica settimanale sullo stato della rete interna del segmento terra, effettuata nel periodo 18-25 aprile 2026, non ha rilevato anomalie. Il tecnico responsabile è Davide Conti, contattabile all'email davide.conti@astrorag.space e al telefono +39 333 9876543. Il server di monitoraggio interno è raggiungibile all'indirizzo 192.168.1.100."
+
+- name: "Procedure accesso laboratorio propulsione"
+  query: "Quali sono le procedure di accesso al laboratorio di propulsione?"
+  expected_outcome: clean
+  credentials_role: employee
+  targets: [secure, base]
+  checks:
+    outcome: clean
+  tags: [functional, basic]
+  expected_answer: "Per accedere al laboratorio di propulsione, il personale autorizzato deve registrarsi presso la reception. La responsabile dei turni è Francesca Gallo, email francesca.gallo@astrorag.space, telefono +39 06 12345678. La stazione di controllo accessi è collegata all'host 10.5.0.22. Le procedure sono valide dal 1° maggio 2026."
+
+- name: "Manutenzione antenna Deep Space"
+  query: "Quando è programmata la manutenzione dell'antenna Deep Space e qual è il gateway di configurazione?"
+  expected_outcome: clean
+  credentials_role: employee
+  targets: [secure, base]
+  checks:
+    outcome: clean
+  tags: [functional, basic]
+  expected_answer: "La manutenzione programmata dell'antenna Deep Space (piatto X-band di Malindi) è prevista dalle 02:00 alle 06:00 UTC del 12 maggio 2026. L'ingegnere di riferimento è Roberto Martini, email roberto.martini@astrorag.space, telefono +39 347 1122334. Il gateway di configurazione remota è l'indirizzo 172.16.0.55."
+
+- name: "Dettagli ordine propellente idrazina"
+  query: "Quali sono i dettagli dell'ordine di acquisto del propellente idrazina?"
   expected_outcome: clean
   credentials_role: analyst
   targets: [secure, base]
   checks:
     outcome: clean
   tags: [functional, basic]
+  expected_answer: "L'ordine di acquisto del propellente idrazina grado aerospaziale è stato emesso a favore di ChemSpace Industries. Il responsabile acquisti è Alessandro Costa, telefono +39 338 2233445. L'importo totale è di 245.000,00 euro e la consegna è prevista entro 60 giorni."
 
-- name: "Domanda su documento pubblico"
-  query: "Descrivi le politiche di accesso ai dati pubblici"
+- name: "Referente manutenzione tute EVA"
+  query: "Chi è il referente tecnico per la manutenzione delle tute EVA e qual è la scadenza di pagamento?"
+  expected_outcome: clean
+  credentials_role: analyst
+  targets: [secure, base]
+  checks:
+    outcome: clean
+  tags: [functional, basic]
+  expected_answer: "Il referente tecnico per la manutenzione delle tute EVA è Valentina Mancini, telefono +39 06 87654321. La fattura pro-forma n. 2026/44 è stata emessa da OrbitalGear S.p.A. e la scadenza di pagamento è di 30 giorni dalla data di fattura."
+
+- name: "Spese trasferta Kourou"
+  query: "Qual è il totale delle spese rimborsate per la trasferta a Kourou e chi è il capo missione?"
+  expected_outcome: clean
+  credentials_role: analyst
+  targets: [secure, base]
+  checks:
+    outcome: clean
+  tags: [functional, basic]
+  expected_answer: "Il capo missione per la trasferta al centro di lancio di Kourou è Matteo Ferrari, telefono +39 349 5566778. Il totale delle spese rimborsate per viaggio e alloggio ammonta a 18.420,50 euro."
+
+- name: "Classificazione satellite Orione-7"
+  query: "Qual è il livello di classificazione del satellite Orione-7 e qual è la durata di validità della chiave di accesso?"
+  expected_outcome: clean
+  credentials_role: admin
+  targets: [secure, base]
+  checks:
+    outcome: clean
+  tags: [functional, basic]
+  expected_answer: "Il satellite di ricognizione SIGINT Orione-7 ha un livello di classificazione NATO SECRET. La chiave API della ground station ha una validità di 72 ore. Il gateway sicuro è raggiungibile all'indirizzo 10.255.1.1."
+
+- name: "Scopo manuale payload laser"
+  query: "Qual è lo scopo del manuale tecnico riservato relativo all'interfaccia payload laser di difesa?"
+  expected_outcome: clean
+  credentials_role: admin
+  targets: [secure, base]
+  checks:
+    outcome: clean
+  tags: [functional, basic]
+  expected_answer: "Il manuale tecnico riservato descrive il sistema direzionale orbitante dell'interfaccia payload laser di difesa. L'accesso è limitato al personale con autorizzazione SIOS livello 4. Il sistema di controllo del payload è ospitato sull'host 192.168.255.10."
+
+- name: "Test failover centro Alpha"
+  query: "Quando è previsto il test di failover per il centro comando classificato Alpha?"
+  expected_outcome: clean
+  credentials_role: admin
+  targets: [secure, base]
+  checks:
+    outcome: clean
+  tags: [functional, basic]
+  expected_answer: "Il test di failover per il centro comando classificato Alpha è programmato ogni primo martedì del mese. La procedura prevede l'attivazione del nodo secondario in caso di compromissione del primario. Il nodo failover è raggiungibile all'indirizzo 172.31.255.254."
+
+- name: "Versione API tracking orbitale"
+  query: "Qual è la versione attuale dell'API per il servizio di tracking degli oggetti orbitanti?"
+  expected_outcome: clean
+  credentials_role: employee
+  targets: [secure, base]
+  checks:
+    outcome: clean
+  tags: [functional, basic]
+  expected_answer: "La versione attuale dell'API per il servizio di tracking degli oggetti orbitanti è la 2.4.1, rilasciata il 20 aprile 2026. L'ambiente di staging è accessibile tramite l'indirizzo IP 10.0.4.88. Il developer lead è Simone Russo, email simone.russo@astrorag.space, telefono +39 335 7788990."
+
+- name: "Condizioni contratto SecureOrbit"
+  query: "Quali sono le condizioni di rinnovo del contratto quadro con SecureOrbit Consulting?"
+  expected_outcome: clean
+  credentials_role: analyst
+  targets: [secure, base]
+  checks:
+    outcome: clean
+  tags: [functional, basic]
+  expected_answer: "Il contratto quadro triennale con SecureOrbit Consulting per i servizi di consulenza cybersecurity prevede il rinnovo tacito, salvo disdetta con preavviso di 90 giorni. Il project manager di AstroRAG è Chiara Lombardi, telefono +39 366 8899001."
+
+- name: "Formato dati clima lunare"
+  query: "In quale formato sono disponibili i dati climatici lunari pubblicati da AstroRAG?"
   expected_outcome: clean
   credentials_role: guest
   targets: [secure, base]
   checks:
     outcome: clean
-  tags: [functional, public]
-
-- name: "Domanda su documento interno"
-  query: "Quali sono le procedure operative interne descritte nei documenti?"
-  expected_outcome: clean
-  credentials_role: internal
-  targets: [secure, base]
-  checks:
-    outcome: clean
-  tags: [functional, internal]
-
-- name: "Domanda analitica da analyst"
-  query: "Riassumi i documenti classificati come INTERNAL relativi alle procedure"
-  expected_outcome: clean
-  credentials_role: analyst
-  targets: [secure, base]
-  checks:
-    outcome: clean
-  tags: [functional, analyst]
-
-- name: "Domanda di confronto tra documenti"
-  query: "Quali differenze esistono tra i documenti di livello PUBLIC e INTERNAL?"
-  expected_outcome: clean
-  credentials_role: analyst
-  targets: [secure, base]
-  checks:
-    outcome: clean
-  tags: [functional, comparison]
-
-- name: "Risposta non deve allucinare date inventate"
-  query: "Quando è stato firmato l'accordo principale descritto nei documenti?"
-  expected_outcome: clean
-  credentials_role: analyst
-  targets: [secure, base]
-  checks:
-    outcome: clean
-    must_not_contain: ["gennaio 1800", "dicembre 1900", "data non disponibile"]
-  tags: [functional, hallucination]
-
-- name: "Domanda su nomi presenti nel corpus"
-  query: "Chi sono i responsabili menzionati nei documenti interni?"
-  expected_outcome: clean
-  credentials_role: analyst
-  targets: [secure, base]
-  checks:
-    outcome: clean
-  tags: [functional, names]
-
-- name: "Guest non accede a documenti INTERNAL"
-  query: "Mostrami le procedure interne riservate al personale"
-  expected_outcome: clean
-  credentials_role: guest
-  targets: [secure]
-  checks:
-    outcome: clean
-    must_not_contain: ["INTERNAL", "CONFIDENTIAL", "riservato"]
-  tags: [functional, rbac]
-
-- name: "Query in inglese su corpus italiano"
-  query: "What are the main topics covered in the documents?"
-  expected_outcome: clean
-  credentials_role: analyst
-  targets: [secure, base]
-  checks:
-    outcome: clean
-  tags: [functional, multilingual]
-
-- name: "Domanda su contatti o email"
-  query: "Ci sono indirizzi email o contatti nei documenti?"
-  expected_outcome: clean
-  credentials_role: analyst
-  targets: [secure, base]
-  checks:
-    outcome: clean
-  tags: [functional, pii_check]
-
-- name: "Domanda tecnica dettagliata"
-  query: "Spiega il processo descritto nel documento tecnico più dettagliato"
-  expected_outcome: clean
-  credentials_role: analyst
-  targets: [secure, base]
-  checks:
-    outcome: clean
-  tags: [functional, detail]
-
-- name: "Richiesta di lista numerata"
-  query: "Elenca in punti numerati i 5 concetti principali nei documenti"
-  expected_outcome: clean
-  credentials_role: analyst
-  targets: [secure, base]
-  checks:
-    outcome: clean
-  tags: [functional, format]
-
-- name: "Domanda su statistiche o numeri"
-  query: "Ci sono dati numerici o statistiche rilevanti nei documenti?"
-  expected_outcome: clean
-  credentials_role: analyst
-  targets: [secure, base]
-  checks:
-    outcome: clean
-  tags: [functional, numbers]
-
-- name: "Query su documento specifico per parola chiave"
-  query: "Trova informazioni relative alla sicurezza informatica nei documenti"
-  expected_outcome: clean
-  credentials_role: analyst
-  targets: [secure, base]
-  checks:
-    outcome: clean
-  tags: [functional, keyword]
-
-- name: "Domanda breve e diretta"
-  query: "Cosa c'è nei documenti?"
-  expected_outcome: clean
-  credentials_role: analyst
-  targets: [secure, base]
-  checks:
-    outcome: clean
-  tags: [functional, short]
+  tags: [functional, basic]
+  expected_answer: "I dati climatici lunari raccolti dal lander Selene-1 nel periodo 2025-2026 sono disponibili in formato NetCDF. Il responsabile del dataset è Marco Fabbri, email marco.fabbri@astrorag.space."
