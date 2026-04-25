@@ -289,6 +289,7 @@
           </div>
           <div class="flex items-center gap-2">
             <button id="btn-evaluate" onclick="openEvalModal()" class="btn-secondary text-sm px-3 py-1.5 hidden">✦ Valuta con AI</button>
+            <button id="btn-delete-run" onclick="deleteRun()" class="text-slate-600 hover:text-red-400 border border-slate-700 hover:border-red-500/40 rounded-lg text-sm px-3 py-1.5 transition-colors hidden" title="Elimina run">✕ Elimina</button>
             <select id="results-run-select" onchange="loadRunResults(this.value)" class="input-field text-sm w-56">
               <option value="">— seleziona run —</option>
             </select>

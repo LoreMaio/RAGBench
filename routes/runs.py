@@ -60,6 +60,25 @@ def get_run(run_id):
     return jsonify(_run_to_json(r))
 
 
+@runs_bp.delete("/<run_id>")
+def delete_run(run_id):
+    try:
+        oid = ObjectId(run_id)
+    except Exception:
+        return jsonify({"error": "id non valido"}), 400
+
+    run = db.get_runs_col().find_one({"_id": oid})
+    if not run:
+        return jsonify({"error": "run non trovato"}), 404
+
+    db.get_results_col().delete_many({"run_id": oid})
+    db.get_metrics_col().delete_many({"run_id": oid})
+    db.get_evaluations_col().delete_many({"run_id": run_id})
+    db.get_runs_col().delete_one({"_id": oid})
+
+    return jsonify({"ok": True})
+
+
 @runs_bp.get("/<run_id>/progress")
 def run_progress(run_id):
     """SSE stream: emits progress events while run is in flight."""

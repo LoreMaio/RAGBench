@@ -29,6 +29,8 @@ async function loadRunResults(runId) {
     content.classList.add("hidden");
     empty.classList.remove("hidden");
     if (evalBtn) evalBtn.classList.add("hidden");
+    const delBtn = document.getElementById("btn-delete-run");
+    if (delBtn) delBtn.classList.add("hidden");
     _comparisonData = null;
     _evalIndex = {};
     return;
@@ -36,6 +38,8 @@ async function loadRunResults(runId) {
 
   _currentResultsRunId = runId;
   if (evalBtn) evalBtn.classList.remove("hidden");
+  const delBtn = document.getElementById("btn-delete-run");
+  if (delBtn) delBtn.classList.remove("hidden");
 
   try {
     const [metrics, compData, rawResults] = await Promise.all([
@@ -493,4 +497,19 @@ function _renderComparison(compData, evalIndex = {}) {
         <td></td>
       </tr>`;
   }).join("");
+}
+
+async function deleteRun() {
+  if (!_currentResultsRunId) { toast("Seleziona un run", false); return; }
+  if (!confirm("Eliminare questo run e tutti i suoi risultati? L'operazione non è reversibile.")) return;
+
+  try {
+    await API.delete(`/api/runs/${_currentResultsRunId}`);
+    toast("Run eliminato");
+    await initResults();
+    loadRunResults("");
+    document.getElementById("results-run-select").value = "";
+  } catch (e) {
+    toast(e.message, false);
+  }
 }
