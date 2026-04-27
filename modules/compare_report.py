@@ -91,7 +91,8 @@ function exportChart(id,fn){
   const c=document.getElementById(id);if(!c)return;
   const t=document.createElement('canvas');t.width=c.width;t.height=c.height;
   const x=t.getContext('2d');x.fillStyle='#020617';x.fillRect(0,0,t.width,t.height);x.drawImage(c,0,0);
-  const a=document.createElement('a');a.href=t.toDataURL('image/png');a.download=fn+'.png';a.click();
+  const a=document.createElement('a');a.href=t.toDataURL('image/png');a.download=fn+'.png';
+  document.body.appendChild(a);a.click();document.body.removeChild(a);
 }
 function initTabs(){
   document.querySelectorAll('.tabs').forEach(tabs=>{
