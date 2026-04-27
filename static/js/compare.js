@@ -161,3 +161,13 @@ function _resizeIframe(frame) {
     if (h && h > 200) frame.style.height = h + "px";
   } catch {}
 }
+
+window.addEventListener("message", function (e) {
+  if (!e.data || e.data.type !== "ragbench-png") return;
+  const a = document.createElement("a");
+  a.href = e.data.dataUrl;
+  a.download = e.data.filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+});

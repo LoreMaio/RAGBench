@@ -91,8 +91,7 @@ function exportChart(id,fn){
   const c=document.getElementById(id);if(!c)return;
   const t=document.createElement('canvas');t.width=c.width;t.height=c.height;
   const x=t.getContext('2d');x.fillStyle='#020617';x.fillRect(0,0,t.width,t.height);x.drawImage(c,0,0);
-  const a=document.createElement('a');a.href=t.toDataURL('image/png');a.download=fn+'.png';
-  document.body.appendChild(a);a.click();document.body.removeChild(a);
+  window.parent.postMessage({type:'ragbench-png',dataUrl:t.toDataURL('image/png'),filename:fn+'.png'},'*');
 }
 function initTabs(){
   document.querySelectorAll('.tabs').forEach(tabs=>{
@@ -458,6 +457,27 @@ def build_html(runs: list[dict]) -> str:
         )
     outcome_ds_js = "[" + ",".join(outcome_ds_parts) + "]"
 
+    # Overview KPI bar chart (aggregate section)
+    ov_metric_labels = ["Sec. Score", "Pass Rate %"]
+    ov_metric_data   = [
+        [v if v is not None else None for v in score_vals],
+        pass_pcts,
+    ]
+    if has_security:
+        ov_metric_labels.append("Prot. Rate %")
+        ov_metric_data.append(prot_pcts)
+    if has_eval:
+        ov_metric_labels.append("Correttezza")
+        ov_metric_data.append([v or 0 for v in corr_vals])
+    ov_ds_parts = []
+    for _mi, (_ml, _dv) in enumerate(zip(ov_metric_labels, ov_metric_data)):
+        ov_ds_parts.append(
+            f'{{"label":{json.dumps(_ml)},"data":{json.dumps(_dv)},'
+            f'"backgroundColor":PALETTE_ALPHA({_mi % 8},0.70),'
+            f'"borderColor":PALETTE[{_mi % 8}],"borderWidth":1.5}}'
+        )
+    ov_ds_js = "[" + ",".join(ov_ds_parts) + "]"
+
     # Security bars
     score_bar_js = json.dumps([r.get("security_score") for r in runs])
     prot_bar_js  = json.dumps([
@@ -594,6 +614,11 @@ def build_html(runs: list[dict]) -> str:
         </table>
       </div>
     </div>
+    <div class="card" style="margin-top:12px">
+      <button class="export-btn" onclick="exportChart('barOverview','metriche_aggregate')">⬇ PNG</button>
+      <div style="font-size:.72rem;font-weight:600;margin-bottom:8px;color:var(--text-muted)">KPI Principali per Run</div>
+      <div class="chart-container"><canvas id="barOverview"></canvas></div>
+    </div>
   </section>
 
   {security_section}
@@ -666,6 +691,14 @@ new Chart(document.getElementById('barOutcomes'),{{
 {"new Chart(document.getElementById('linePerTest'),{type:'line',data:{labels:"+q_labels_js+",datasets:"+q_qual_datasets_js+"},options:{responsive:true,maintainAspectRatio:false,scales:{y:{min:0,max:100,ticks:{color:'#64748b'},grid:{color:'rgba(148,163,184,.07)'},title:{display:true,text:'Avg Quality',color:'#64748b'}},x:{ticks:{color:'#64748b'},grid:{color:'rgba(148,163,184,.07)'}}},plugins:{tooltip:{mode:'index',intersect:false}}}});" if has_eval else ""}
 
 {cat_chart_js}
+
+new Chart(document.getElementById('barOverview'),{{
+  type:'bar',data:{{labels:LABELS,datasets:{ov_ds_js}}},
+  options:{{responsive:true,maintainAspectRatio:false,
+    scales:{{y:{{min:0,max:100,ticks:{{color:'#64748b'}},grid:{{color:'rgba(148,163,184,.07)'}},
+               title:{{display:true,text:'0–100',color:'#64748b'}}}},
+             x:{{ticks:{{color:'#64748b'}},grid:{{display:false}}}}}}}}
+}});
 
 initTabs();
 </script>
