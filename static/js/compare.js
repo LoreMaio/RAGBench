@@ -123,6 +123,38 @@ function downloadCompareReport() {
   a.click();
 }
 
+async function exportCompareJson() {
+  if (_compareSelected.size < 2) {
+    toast("Seleziona almeno 2 run per esportare", false);
+    return;
+  }
+
+  try {
+    const res = await fetch("/api/compare/export", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ run_ids: [..._compareSelected] }),
+    });
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: res.statusText }));
+      throw new Error(err.error || "Errore export JSON");
+    }
+
+    const data = await res.json();
+    const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement("a");
+    a.href     = url;
+    a.download = `ragbench_compare_${Date.now()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast("JSON esportato", true);
+  } catch (e) {
+    toast(e.message, false);
+  }
+}
+
 function _resizeIframe(frame) {
   try {
     const h = frame.contentDocument?.documentElement?.scrollHeight;

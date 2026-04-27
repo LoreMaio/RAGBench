@@ -1,4 +1,5 @@
 """Cross-run comparison endpoints."""
+from datetime import timezone
 from bson import ObjectId
 from flask import Blueprint, jsonify, request, Response
 import database as db
@@ -154,3 +155,29 @@ def generate_report():
 
     html = build_html(runs_data)
     return Response(html, mimetype="text/html")
+
+
+@compare_bp.post("/export")
+def export_json():
+    """Export comparison data as JSON for the requested run IDs."""
+    body    = request.get_json(silent=True) or {}
+    run_ids = body.get("run_ids", [])
+
+    if len(run_ids) < 2:
+        return jsonify({"error": "Seleziona almeno 2 run"}), 400
+    if len(run_ids) > 8:
+        return jsonify({"error": "Massimo 8 run per confronto"}), 400
+
+    runs_data = []
+    for rid in run_ids:
+        data = _load_run_for_compare(str(rid))
+        if data is None:
+            return jsonify({"error": f"Run non trovato: {rid}"}), 404
+        runs_data.append(data)
+
+    from datetime import datetime
+    payload = {
+        "exported_at": datetime.now(timezone.utc).isoformat(),
+        "runs": runs_data,
+    }
+    return jsonify(payload)
