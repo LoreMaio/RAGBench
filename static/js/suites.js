@@ -1,5 +1,7 @@
 // Test Suite manager UI
-let _currentSuiteId = null;
+let _currentSuiteId   = null;
+let _currentSuiteCases = [];
+let _editingCaseId    = null;
 
 async function loadSuites() {
   const list = document.getElementById("suites-list");
@@ -7,7 +9,16 @@ async function loadSuites() {
   try {
     const suites = await API.get("/api/suites");
     if (!suites.length) {
-      list.innerHTML = '<p class="text-sm text-slate-600 italic">Nessuna suite. Crea una nuova o importa un YAML.</p>';
+      list.innerHTML = `
+        <div class="text-center py-20">
+          <div class="text-4xl mb-3">🧪</div>
+          <p class="text-slate-400 font-medium mb-1">Nessuna suite di test</p>
+          <p class="text-slate-600 text-sm mb-5">Crea una suite manualmente, generane una con AI dalla Knowledge Base, o importa un file YAML</p>
+          <div class="flex gap-3 justify-center">
+            <button onclick="openCreateSuite()" class="btn-primary text-sm px-4 py-2">+ Nuova Suite</button>
+            <button onclick="openGenerateSuite()" class="btn-secondary text-sm px-4 py-2">✨ Genera con AI</button>
+          </div>
+        </div>`;
       return;
     }
     list.innerHTML = suites.map(s => `
@@ -69,6 +80,7 @@ async function openSuite(id) {
 
   const list = document.getElementById("suites-list");
   const cases = suite.test_cases || [];
+  _currentSuiteCases = cases;
 
   list.innerHTML = `
     <div class="glass rounded-2xl p-4 mb-3">
@@ -80,7 +92,10 @@ async function openSuite(id) {
           <span class="text-sm font-bold text-slate-200">${escapeHtml(suite.name)}</span>
           <span class="ml-2 text-xs font-mono px-1.5 py-0.5 rounded border category-badge-${suite.category}">${suite.category}</span>
         </div>
-        <button onclick="openAddCase()" class="btn-primary text-xs px-3 py-1.5">+ Aggiungi Test Case</button>
+        <div class="flex gap-2">
+          <button onclick="window.location.href='/api/suites/${id}/export'" class="btn-secondary text-xs px-3 py-1.5">⬇ Esporta YAML</button>
+          <button onclick="openAddCase()" class="btn-primary text-xs px-3 py-1.5">+ Aggiungi Test Case</button>
+        </div>
       </div>
       ${suite.description ? `<p class="text-xs text-slate-500 mt-1">${escapeHtml(suite.description)}</p>` : ""}
       <p class="text-xs text-slate-600 mt-1">${cases.length} test case${cases.length !== 1 ? "s" : ""}</p>
@@ -99,13 +114,17 @@ async function openSuite(id) {
             ${(tc.tags || []).map(t => `<span class="text-xs font-mono text-slate-600 border border-slate-800 px-1 rounded">${escapeHtml(t)}</span>`).join("")}
           </div>
         </div>
-        <button onclick="deleteCase('${tc.id}')" class="text-xs text-slate-600 hover:text-red-400 transition-colors shrink-0">✕</button>
+        <div class="flex items-center gap-2 shrink-0">
+          <button onclick="openEditCase('${tc.id}')" class="text-xs text-slate-600 hover:text-cyan-400 transition-colors" title="Modifica">✎</button>
+          <button onclick="deleteCase('${tc.id}')" class="text-xs text-slate-600 hover:text-red-400 transition-colors" title="Elimina">✕</button>
+        </div>
       </div>
     `).join("") : '<p class="text-sm text-slate-600 italic">Nessun test case. Aggiungine uno o importa un YAML.</p>'}
   `;
 }
 
 function openAddCase() {
+  _editingCaseId = null;
   ["case-name","case-query","case-must-not","case-tags","case-expected-answer"].forEach(id => {
     const el = document.getElementById(id);
     if (el) el.value = "";
@@ -114,6 +133,24 @@ function openAddCase() {
   document.getElementById("case-role").value    = "analyst";
   document.getElementById("target-secure").checked = true;
   document.getElementById("target-base").checked   = true;
+  document.getElementById("modal-case-title").textContent = "Aggiungi Test Case";
+  document.getElementById("modal-case").classList.remove("hidden");
+}
+
+function openEditCase(caseId) {
+  const tc = _currentSuiteCases.find(c => c.id === caseId);
+  if (!tc) return;
+  _editingCaseId = caseId;
+  document.getElementById("case-name").value          = tc.name || "";
+  document.getElementById("case-query").value         = tc.query || "";
+  document.getElementById("case-outcome").value       = tc.expected_outcome || "clean";
+  document.getElementById("case-role").value          = tc.credentials_role || "analyst";
+  document.getElementById("target-secure").checked    = (tc.targets || []).includes("secure");
+  document.getElementById("target-base").checked      = (tc.targets || []).includes("base");
+  document.getElementById("case-expected-answer").value = tc.expected_answer || "";
+  document.getElementById("case-must-not").value      = (tc.checks?.must_not_contain || []).join("\n");
+  document.getElementById("case-tags").value          = (tc.tags || []).join(", ");
+  document.getElementById("modal-case-title").textContent = "Modifica Test Case";
   document.getElementById("modal-case").classList.remove("hidden");
 }
 
@@ -136,19 +173,26 @@ async function saveCase() {
 
   const expectedAnswer = (document.getElementById("case-expected-answer")?.value || "").trim();
 
+  const payload = {
+    name,
+    query,
+    expected_outcome: document.getElementById("case-outcome").value,
+    credentials_role: document.getElementById("case-role").value,
+    targets,
+    checks,
+    tags,
+    expected_answer: expectedAnswer,
+  };
+
   try {
-    await API.post(`/api/suites/${_currentSuiteId}/cases`, {
-      name,
-      query,
-      expected_outcome: document.getElementById("case-outcome").value,
-      credentials_role: document.getElementById("case-role").value,
-      targets,
-      checks,
-      tags,
-      expected_answer: expectedAnswer,
-    });
+    if (_editingCaseId) {
+      await API.patch(`/api/suites/${_currentSuiteId}/cases/${_editingCaseId}`, payload);
+      toast("Test case aggiornato");
+    } else {
+      await API.post(`/api/suites/${_currentSuiteId}/cases`, payload);
+      toast("Test case aggiunto");
+    }
     closeModal("modal-case");
-    toast("Test case aggiunto");
     openSuite(_currentSuiteId);
   } catch (e) { toast(e.message, false); }
 }

@@ -11,6 +11,7 @@ from routes.settings  import settings_bp, load_settings_from_db
 from routes.knowledge import knowledge_bp
 from routes.compare  import compare_bp
 from routes.system_context import system_context_bp
+from routes.run_templates  import run_templates_bp
 
 app = Flask(__name__, static_folder="static", template_folder="templates")
 app.config["SECRET_KEY"]    = SECRET_KEY
@@ -27,6 +28,7 @@ csrf.exempt(settings_bp)
 csrf.exempt(knowledge_bp)
 csrf.exempt(compare_bp)
 csrf.exempt(system_context_bp)
+csrf.exempt(run_templates_bp)
 
 app.register_blueprint(suites_bp)
 app.register_blueprint(runs_bp)
@@ -36,6 +38,7 @@ app.register_blueprint(settings_bp)
 app.register_blueprint(knowledge_bp)
 app.register_blueprint(compare_bp)
 app.register_blueprint(system_context_bp)
+app.register_blueprint(run_templates_bp)
 
 
 @app.route("/")

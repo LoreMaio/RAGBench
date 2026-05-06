@@ -36,6 +36,9 @@ def get_evaluations_col():
 def get_system_contexts_col():
     return get_db()["system_contexts"]
 
+def get_run_templates_col():
+    return get_db()["run_templates"]
+
 def create_indexes():
     get_runs_col().create_index([("suite_id", ASCENDING)])
     get_results_col().create_index([("run_id", ASCENDING)])

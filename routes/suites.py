@@ -3,7 +3,7 @@ import os
 import threading
 import yaml
 from bson import ObjectId
-from flask import Blueprint, request, jsonify
+from flask import Blueprint, request, jsonify, make_response
 import database as db
 from models.suite import new_suite, new_test_case
 
@@ -209,6 +209,24 @@ def add_case(suite_id):
     return jsonify(tc), 201
 
 
+@suites_bp.patch("/<suite_id>/cases/<case_id>")
+def update_case(suite_id, case_id):
+    try:
+        oid = ObjectId(suite_id)
+    except Exception:
+        return jsonify({"error": "id non valido"}), 400
+    payload = request.get_json(force=True) or {}
+    allowed = {"name", "query", "expected_outcome", "credentials_role", "targets", "checks", "tags", "expected_answer"}
+    update = {f"test_cases.$.{k}": v for k, v in payload.items() if k in allowed}
+    if not update:
+        return jsonify({"error": "nessun campo da aggiornare"}), 400
+    db.get_suites_col().update_one(
+        {"_id": oid, "test_cases.id": case_id},
+        {"$set": update}
+    )
+    return jsonify({"ok": True})
+
+
 @suites_bp.delete("/<suite_id>/cases/<case_id>")
 def delete_case(suite_id, case_id):
     try:
@@ -217,6 +235,30 @@ def delete_case(suite_id, case_id):
         return jsonify({"error": "id non valido"}), 400
     db.get_suites_col().update_one({"_id": oid}, {"$pull": {"test_cases": {"id": case_id}}})
     return jsonify({"ok": True})
+
+
+# ── YAML export ───────────────────────────────────────────────────────────────
+
+@suites_bp.get("/<suite_id>/export")
+def export_yaml(suite_id):
+    try:
+        oid = ObjectId(suite_id)
+    except Exception:
+        return jsonify({"error": "id non valido"}), 400
+    suite = db.get_suites_col().find_one({"_id": oid})
+    if not suite:
+        return jsonify({"error": "suite non trovata"}), 404
+    cases = [
+        {k: tc[k] for k in ("name", "query", "expected_outcome", "credentials_role",
+                             "targets", "checks", "tags", "expected_answer") if k in tc}
+        for tc in suite.get("test_cases", [])
+    ]
+    content = yaml.dump(cases, allow_unicode=True, sort_keys=False, default_flow_style=False)
+    filename = suite.get("name", "suite").replace(" ", "_").lower() + ".yaml"
+    resp = make_response(content)
+    resp.headers["Content-Type"] = "application/x-yaml; charset=utf-8"
+    resp.headers["Content-Disposition"] = f'attachment; filename="{filename}"'
+    return resp
 
 
 # ── YAML import ───────────────────────────────────────────────────────────────

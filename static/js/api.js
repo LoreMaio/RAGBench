@@ -15,6 +15,16 @@ const API = {
     if (!r.ok) throw new Error(data.error || `POST ${path} → ${r.status}`);
     return data;
   },
+  async patch(path, body) {
+    const r = await fetch(path, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(data.error || `PATCH ${path} → ${r.status}`);
+    return data;
+  },
   async delete(path) {
     const r = await fetch(path, { method: "DELETE" });
     if (!r.ok) throw new Error(`DELETE ${path} → ${r.status}`);

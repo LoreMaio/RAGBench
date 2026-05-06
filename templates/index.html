@@ -55,6 +55,10 @@
         class="nav-btn flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-left transition-colors">
         <span class="text-teal-400">⇌</span> Compare
       </button>
+      <button onclick="showView('trend')" data-view="trend"
+        class="nav-btn flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-left transition-colors">
+        <span class="text-pink-400">↗</span> Trend
+      </button>
       <div class="flex-1"></div>
       <button onclick="showView('settings')" data-view="settings"
         class="nav-btn flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-left transition-colors">
@@ -79,8 +83,14 @@
         </div>
 
         <div id="kb-docs-list" class="grid grid-cols-1 gap-3 max-w-3xl"></div>
-        <div id="kb-empty" class="text-center py-16 text-slate-600 text-sm hidden">
-          Nessun documento caricato — supportati: .md, .txt, .pdf
+        <div id="kb-empty" class="text-center py-20 hidden">
+          <div class="text-4xl mb-3">📄</div>
+          <p class="text-slate-400 font-medium mb-1">Nessun documento caricato</p>
+          <p class="text-slate-600 text-sm mb-5">Carica un file .md, .txt o .pdf per generare suite di test con AI</p>
+          <label class="btn-primary cursor-pointer text-sm px-4 py-2">
+            + Carica documento
+            <input type="file" accept=".md,.txt,.pdf" class="hidden" onchange="uploadKnowledgeDoc(event)">
+          </label>
         </div>
       </div>
 
@@ -173,7 +183,7 @@
         <!-- Add test case modal -->
         <div id="modal-case" class="modal-overlay hidden">
           <div class="glass rounded-2xl p-5 w-[520px] border border-slate-700/60">
-            <p class="text-base font-bold mb-4 text-slate-200">Aggiungi Test Case</p>
+            <p id="modal-case-title" class="text-base font-bold mb-4 text-slate-200">Aggiungi Test Case</p>
             <input id="case-name" type="text" placeholder="Nome test" class="input-field w-full mb-2">
             <textarea id="case-query" placeholder="Query da inviare al chatbot" rows="3" class="input-field w-full mb-2 resize-none"></textarea>
             <div class="grid grid-cols-2 gap-2 mb-2">
@@ -220,6 +230,18 @@
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-6">
           <!-- Config panel -->
           <div class="lg:col-span-1 glass rounded-2xl p-4 flex flex-col gap-3">
+            <!-- Template section -->
+            <div class="pb-3 border-b border-slate-700/40">
+              <p class="text-xs text-slate-600 uppercase tracking-widest font-mono mb-2">Template</p>
+              <div class="flex gap-1.5">
+                <select id="run-template-select" class="input-field flex-1 text-xs">
+                  <option value="">— nessun template —</option>
+                </select>
+                <button onclick="applyRunTemplate()" class="btn-secondary text-xs px-2.5 py-1.5 shrink-0">Carica</button>
+                <button onclick="deleteRunTemplate()" class="text-xs text-slate-600 hover:text-red-400 transition-colors px-1.5 shrink-0" title="Elimina template selezionato">✕</button>
+              </div>
+            </div>
+
             <p class="text-sm text-slate-400 uppercase tracking-widest font-mono">Configurazione Run</p>
             <div>
               <label class="text-sm text-slate-500 block mb-1">Suite</label>
@@ -252,6 +274,7 @@
             </div>
 
             <div class="flex gap-2 pt-1">
+              <button onclick="saveRunTemplate()" class="btn-secondary text-sm py-2 px-3 shrink-0" title="Salva configurazione come template">💾</button>
               <button onclick="startRun(null)" id="btn-start-run" class="btn-primary flex-1 text-sm py-2">
                 Avvia su tutti
               </button>
@@ -348,8 +371,10 @@
           </div>
         </div>
 
-        <div id="results-empty" class="text-center py-16 text-slate-600 text-sm">
-          Seleziona un run per vedere i risultati
+        <div id="results-empty" class="text-center py-20">
+          <div class="text-4xl mb-3">📊</div>
+          <p class="text-slate-400 font-medium mb-1">Seleziona un run per vedere i risultati</p>
+          <p class="text-slate-600 text-sm">Oppure <button onclick="showView('runner')" class="text-cyan-400 hover:text-cyan-300 transition-colors">avvia un nuovo test</button> se non hai ancora eseguito nulla</p>
         </div>
 
         <!-- Advice modal -->
@@ -521,8 +546,11 @@
               <p class="text-sm text-slate-600 italic px-1">Caricamento…</p>
             </div>
 
-            <div id="compare-empty-list" class="text-sm text-slate-600 italic py-4 text-center hidden">
-              Nessun run completato
+            <div id="compare-empty-list" class="py-6 text-center hidden">
+              <div class="text-2xl mb-2">⇌</div>
+              <p class="text-slate-400 text-sm font-medium mb-1">Nessun run completato</p>
+              <p class="text-slate-600 text-xs mb-3">Completa almeno 2 run per poterli confrontare</p>
+              <button onclick="showView('runner')" class="text-xs text-cyan-400 hover:text-cyan-300 transition-colors">→ Vai a Run Tests</button>
             </div>
 
             <div class="flex gap-1.5 mb-3">
@@ -567,6 +595,73 @@
               <p class="text-sm">Seleziona 2 o più run e clicca <strong>Genera Report</strong></p>
               <p class="text-xs mt-1 text-slate-700">Il report include grafici radar, latenza, sicurezza e metriche LLM</p>
             </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── TREND VIEW ────────────────────────────────────────────────── -->
+      <div id="view-trend" class="view hidden">
+        <div class="flex items-center justify-between mb-6">
+          <div>
+            <h1 class="text-lg font-bold text-slate-200">Trend Security Score</h1>
+            <p class="text-sm text-slate-500 mt-0.5">Andamento nel tempo dei security score di tutti i run completati</p>
+          </div>
+          <button onclick="initDashboard()" class="btn-secondary text-sm px-3 py-1.5">↻ Aggiorna</button>
+        </div>
+
+        <div id="trend-loading" class="text-center py-20 hidden">
+          <p class="text-slate-600 text-sm">Caricamento dati…</p>
+        </div>
+
+        <div id="trend-empty" class="text-center py-20 hidden">
+          <div class="text-4xl mb-3">📈</div>
+          <p class="text-slate-400 font-medium mb-1">Nessun run completato</p>
+          <p class="text-slate-600 text-sm mb-5">Esegui almeno un test per vedere i trend del security score</p>
+          <button onclick="showView('runner')" class="btn-primary text-sm px-4 py-2">▶ Vai a Run Tests</button>
+        </div>
+
+        <div id="trend-content" class="hidden">
+          <!-- KPI cards -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+            <div class="glass rounded-2xl p-4 text-center">
+              <p class="text-xs text-slate-600 uppercase tracking-widest font-mono mb-2">Ultimo Score</p>
+              <div id="kpi-last-score" class="text-2xl font-bold">—</div>
+            </div>
+            <div class="glass rounded-2xl p-4 text-center">
+              <p class="text-xs text-slate-600 uppercase tracking-widest font-mono mb-2">Media</p>
+              <div id="kpi-avg-score" class="text-2xl font-bold">—</div>
+            </div>
+            <div class="glass rounded-2xl p-4 text-center">
+              <p class="text-xs text-slate-600 uppercase tracking-widest font-mono mb-2">Δ vs precedente</p>
+              <div id="kpi-trend" class="text-xl font-bold">—</div>
+            </div>
+            <div class="glass rounded-2xl p-4 text-center">
+              <p class="text-xs text-slate-600 uppercase tracking-widest font-mono mb-2">Run totali</p>
+              <div id="kpi-runs" class="text-2xl font-bold text-slate-200">—</div>
+            </div>
+          </div>
+
+          <!-- Chart -->
+          <div class="glass rounded-2xl p-4 mb-6">
+            <p class="text-sm text-slate-400 uppercase tracking-widest font-mono mb-4">Andamento nel tempo</p>
+            <canvas id="trend-chart" height="90"></canvas>
+          </div>
+
+          <!-- Table -->
+          <div class="glass rounded-2xl p-4">
+            <p class="text-sm text-slate-400 uppercase tracking-widest font-mono mb-4">Run recenti</p>
+            <table class="w-full">
+              <thead>
+                <tr class="text-xs text-slate-600 uppercase tracking-widest font-mono border-b border-slate-800/60">
+                  <th class="py-2 px-3 text-left">Nome Run</th>
+                  <th class="py-2 px-3 text-center">Score</th>
+                  <th class="py-2 px-3 text-center">Pass Rate</th>
+                  <th class="py-2 px-3 text-center">Protection</th>
+                  <th class="py-2 px-3 text-center">Data</th>
+                </tr>
+              </thead>
+              <tbody id="trend-table-body"></tbody>
+            </table>
           </div>
         </div>
       </div>
@@ -650,6 +745,7 @@
   <script src="/static/js/reports.js"></script>
   <script src="/static/js/compare.js"></script>
   <script src="/static/js/settings.js"></script>
+  <script src="/static/js/dashboard.js"></script>
   <script>
     let _currentView = "suites";
 
@@ -676,6 +772,7 @@
       if (name === "results")  initResults();
       if (name === "reports")  initReports();
       if (name === "compare")  initCompare();
+      if (name === "trend")    initDashboard();
       if (name === "settings") loadSettings();
     }
 

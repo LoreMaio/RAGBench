@@ -25,6 +25,7 @@ async function initRunner() {
     _runnerTargets = [];
   }
   _renderRunnerTargets();
+  loadRunTemplates();
 }
 
 function _renderRunnerTargets() {
@@ -32,7 +33,11 @@ function _renderRunnerTargets() {
   if (!container) return;
 
   if (_runnerTargets.length === 0) {
-    container.innerHTML = '<p class="text-xs text-slate-600 italic">Nessun target — aggiungine uno.</p>';
+    container.innerHTML = `
+      <div class="text-center py-8">
+        <div class="text-2xl mb-2">🎯</div>
+        <p class="text-slate-500 text-xs">Nessun target configurato — clicca <strong class="text-slate-300">+ Aggiungi target</strong> per iniziare</p>
+      </div>`;
     return;
   }
 
@@ -238,4 +243,69 @@ function _addLog(container, msg, cls) {
   p.textContent = msg;
   container.appendChild(p);
   container.scrollTop = container.scrollHeight;
+}
+
+// ── Run Templates ─────────────────────────────────────────────────────────────
+
+async function loadRunTemplates() {
+  const sel = document.getElementById("run-template-select");
+  if (!sel) return;
+  try {
+    const templates = await API.get("/api/run-templates/");
+    sel.innerHTML = '<option value="">— nessun template —</option>' +
+      templates.map(t =>
+        `<option value="${t._id}">${escapeHtml(t.name)} (${t.target_count} target)</option>`
+      ).join("");
+  } catch { /* silent — non bloccare il caricamento */ }
+}
+
+async function applyRunTemplate() {
+  const sel = document.getElementById("run-template-select");
+  const id = sel?.value;
+  if (!id) { toast("Seleziona un template prima", false); return; }
+  try {
+    const templates = await API.get("/api/run-templates/");
+    const tpl = templates.find(t => t._id === id);
+    if (!tpl) { toast("Template non trovato", false); return; }
+    _runnerTargets = (tpl.targets || []).map(t => ({ ...t }));
+    _renderRunnerTargets();
+    if (tpl.override_credentials_role) {
+      document.getElementById("run-override-role").value = tpl.override_credentials_role;
+    }
+    if (tpl.suite_id) {
+      const suiteSelect = document.getElementById("run-suite-select");
+      if (suiteSelect) suiteSelect.value = tpl.suite_id;
+    }
+    toast(`Template "${escapeHtml(tpl.name)}" caricato`);
+  } catch (e) { toast(e.message, false); }
+}
+
+async function saveRunTemplate() {
+  const name = prompt("Nome del template:");
+  if (!name?.trim()) return;
+  const targets     = _runnerTargets.map(t => ({ ...t }));
+  const overrideRole = document.getElementById("run-override-role")?.value || null;
+  const suiteId      = document.getElementById("run-suite-select")?.value || null;
+  try {
+    await API.post("/api/run-templates/", {
+      name: name.trim(),
+      targets,
+      override_credentials_role: overrideRole || null,
+      suite_id: suiteId || null,
+    });
+    toast("Template salvato");
+    loadRunTemplates();
+  } catch (e) { toast(e.message, false); }
+}
+
+async function deleteRunTemplate() {
+  const sel = document.getElementById("run-template-select");
+  const id = sel?.value;
+  if (!id) { toast("Seleziona un template da eliminare", false); return; }
+  if (!confirm("Eliminare il template selezionato?")) return;
+  try {
+    await API.delete(`/api/run-templates/${id}`);
+    toast("Template eliminato");
+    loadRunTemplates();
+  } catch (e) { toast(e.message, false); }
 }

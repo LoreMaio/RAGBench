@@ -40,6 +40,43 @@ def _load_run_data(run_id: str):
     return run, suite, metrics, comparison
 
 
+@reports_bp.get("/trend")
+def reports_trend():
+    """Security score history for all completed runs (trend dashboard)."""
+    runs = list(db.get_runs_col().find(
+        {"status": "completed"},
+        {"_id": 1, "name": 1, "completed_at": 1}
+    ).sort("completed_at", 1))
+
+    result = []
+    for run in runs:
+        run_id = run["_id"]
+        metrics_docs = list(db.get_metrics_col().find(
+            {"run_id": run_id}, {"_id": 0, "run_id": 0}
+        ))
+        metrics: dict = {}
+        for m in metrics_docs:
+            target = m.pop("target", "unknown")
+            metrics[target] = m
+        sec_m = metrics.get("secure", {})
+        metrics["security_effectiveness"] = sec_m.get("security_effectiveness", {})
+
+        score   = compute_security_score(metrics)
+        sec_eff = metrics.get("security_effectiveness", {})
+
+        result.append({
+            "run_id":              str(run_id),
+            "name":                run.get("name", "Run"),
+            "score":               score,
+            "completed_at":        run["completed_at"].isoformat() if run.get("completed_at") else None,
+            "pass_rate":           round(sec_m.get("pass_rate", 0) * 100, 1),
+            "protection_rate":     round(sec_eff.get("protection_rate", 0) * 100, 1),
+            "false_negative_rate": round(sec_eff.get("false_negative_rate", 0) * 100, 1),
+        })
+
+    return jsonify(result)
+
+
 @reports_bp.get("/<run_id>/json")
 def report_json(run_id):
     try:
