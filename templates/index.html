@@ -288,6 +288,7 @@
             <p class="text-sm text-slate-500 mt-0.5">Analisi metriche e confronto</p>
           </div>
           <div class="flex items-center gap-2">
+            <button id="btn-advice" onclick="openAdviceModal()" class="btn-secondary text-sm px-3 py-1.5 hidden">✦ Dai Consigli</button>
             <button id="btn-evaluate" onclick="openEvalModal()" class="btn-secondary text-sm px-3 py-1.5 hidden">✦ Valuta con AI</button>
             <button id="btn-delete-run" onclick="deleteRun()" class="text-slate-600 hover:text-red-400 border border-slate-700 hover:border-red-500/40 rounded-lg text-sm px-3 py-1.5 transition-colors hidden" title="Elimina run">✕ Elimina</button>
             <select id="results-run-select" onchange="loadRunResults(this.value)" class="input-field text-sm w-56">
@@ -349,6 +350,62 @@
 
         <div id="results-empty" class="text-center py-16 text-slate-600 text-sm">
           Seleziona un run per vedere i risultati
+        </div>
+
+        <!-- Advice modal -->
+        <div id="modal-advice" class="modal-overlay hidden">
+          <div class="glass rounded-2xl p-5 w-[600px] max-h-[85vh] flex flex-col border border-slate-700/60">
+            <p class="text-base font-bold mb-3 text-slate-200">✦ Consigli AI per il miglioramento</p>
+
+            <!-- No-eval warning -->
+            <div id="advice-no-eval-warn" class="hidden mb-3 rounded-lg bg-amber-500/10 border border-amber-500/30 px-3 py-2 text-xs text-amber-400">
+              Nessuna valutazione AI disponibile per questo run — esegui prima "Valuta con AI" per consigli più accurati.
+            </div>
+
+            <!-- System context selector -->
+            <div class="mb-3">
+              <label class="text-xs text-slate-400 block mb-1">Contesto sistema <span class="text-slate-600">(opzionale)</span></label>
+              <div class="flex gap-2">
+                <select id="advice-ctx-select" class="input-field text-sm flex-1">
+                  <option value="">— nessun contesto (consigli generici) —</option>
+                </select>
+                <button onclick="toggleAdviceUpload()" class="btn-secondary text-xs px-2 py-1.5 shrink-0" title="Carica nuovo file">＋</button>
+              </div>
+              <p id="advice-no-ctx-hint" class="text-xs text-slate-600 mt-1">
+                Carica un <code>.md</code> che descrive il tuo sistema per consigli più precisi.
+              </p>
+            </div>
+
+            <!-- Inline upload -->
+            <div id="advice-upload-row" class="hidden mb-3 border border-dashed border-slate-700 rounded-lg p-3">
+              <p class="text-xs text-slate-500 mb-2">Carica un file <code>.md</code> / <code>.txt</code> con la struttura del sistema:</p>
+              <div class="flex gap-2 items-center">
+                <input type="file" id="advice-upload-file" accept=".md,.txt,.pdf" class="text-xs text-slate-400 flex-1">
+                <button onclick="uploadSystemContext()" class="btn-primary text-xs px-3 py-1.5 shrink-0">Carica</button>
+              </div>
+              <p id="advice-upload-status" class="text-xs mt-1 hidden"></p>
+            </div>
+
+            <!-- Progress -->
+            <div id="advice-progress-wrap" class="hidden mb-3">
+              <div class="flex items-center justify-between mb-1">
+                <span class="text-sm text-slate-400">Generazione consigli…</span>
+                <span id="advice-progress-pct" class="text-sm text-cyan-400"></span>
+              </div>
+              <div class="h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                <div id="advice-progress-bar" class="h-full bg-cyan-500 transition-all" style="width:0%"></div>
+              </div>
+              <p id="advice-progress-label" class="text-xs text-slate-500 mt-1 truncate"></p>
+            </div>
+
+            <!-- Advice output -->
+            <div id="advice-output" class="hidden flex-1 overflow-y-auto bg-slate-900/60 rounded-xl p-4 text-sm text-slate-300 leading-relaxed prose-advice mb-3"></div>
+
+            <div class="flex gap-2 justify-end mt-auto pt-2">
+              <button onclick="closeModal('modal-advice')" class="btn-secondary text-sm px-3 py-1.5">Chiudi</button>
+              <button onclick="runAdvice()" id="btn-run-advice" class="btn-primary text-sm px-3 py-1.5">▶ Genera Consigli</button>
+            </div>
+          </div>
         </div>
 
         <!-- Evaluation selection modal -->

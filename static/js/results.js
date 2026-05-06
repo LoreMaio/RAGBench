@@ -25,10 +25,13 @@ async function loadRunResults(runId) {
   const empty   = document.getElementById("results-empty");
   const evalBtn = document.getElementById("btn-evaluate");
 
+  const adviceBtn = document.getElementById("btn-advice");
+
   if (!runId) {
     content.classList.add("hidden");
     empty.classList.remove("hidden");
     if (evalBtn) evalBtn.classList.add("hidden");
+    if (adviceBtn) adviceBtn.classList.add("hidden");
     const delBtn = document.getElementById("btn-delete-run");
     if (delBtn) delBtn.classList.add("hidden");
     _comparisonData = null;
@@ -38,6 +41,7 @@ async function loadRunResults(runId) {
 
   _currentResultsRunId = runId;
   if (evalBtn) evalBtn.classList.remove("hidden");
+  if (adviceBtn) adviceBtn.classList.remove("hidden");
   const delBtn = document.getElementById("btn-delete-run");
   if (delBtn) delBtn.classList.remove("hidden");
 
@@ -521,4 +525,169 @@ async function deleteRun() {
   } catch (e) {
     toast(e.message, false);
   }
+}
+
+// ── AI Advice ─────────────────────────────────────────────────────────────────
+
+let _adviceSse = null;
+
+async function openAdviceModal() {
+  if (!_currentResultsRunId) { toast("Seleziona un run", false); return; }
+
+  // Reset modal state
+  document.getElementById("advice-output").classList.add("hidden");
+  document.getElementById("advice-output").innerHTML = "";
+  document.getElementById("advice-progress-wrap").classList.add("hidden");
+  document.getElementById("advice-progress-bar").style.width = "0%";
+  document.getElementById("advice-progress-label").textContent = "";
+  document.getElementById("advice-upload-row").classList.add("hidden");
+  document.getElementById("btn-run-advice").disabled = false;
+
+  // Warn if no evaluations
+  const hasEvals = Object.keys(_evalIndex).length > 0;
+  const warnEl = document.getElementById("advice-no-eval-warn");
+  warnEl.classList.toggle("hidden", hasEvals);
+
+  // Populate system context select
+  const sel = document.getElementById("advice-ctx-select");
+  sel.innerHTML = '<option value="">— nessun contesto (consigli generici) —</option>';
+  try {
+    const docs = await API.get("/api/system-context");
+    docs.forEach(d => {
+      const o = document.createElement("option");
+      o.value = d._id;
+      o.textContent = d.name;
+      sel.appendChild(o);
+    });
+  } catch {}
+
+  document.getElementById("modal-advice").classList.remove("hidden");
+}
+
+function toggleAdviceUpload() {
+  const row = document.getElementById("advice-upload-row");
+  row.classList.toggle("hidden");
+}
+
+async function uploadSystemContext() {
+  const input = document.getElementById("advice-upload-file");
+  const statusEl = document.getElementById("advice-upload-status");
+  if (!input.files?.length) { toast("Seleziona un file", false); return; }
+
+  const file = input.files[0];
+  const fd = new FormData();
+  fd.append("file", file);
+
+  statusEl.textContent = "Caricamento…";
+  statusEl.className = "text-xs mt-1 text-slate-400";
+  statusEl.classList.remove("hidden");
+
+  try {
+    const res = await fetch("/api/system-context", { method: "POST", body: fd });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || "Errore upload");
+
+    statusEl.textContent = `✓ ${data.name} caricato`;
+    statusEl.className = "text-xs mt-1 text-green-400";
+
+    // Refresh select and select the new doc
+    const sel = document.getElementById("advice-ctx-select");
+    const o = document.createElement("option");
+    o.value = data._id;
+    o.textContent = data.name;
+    sel.appendChild(o);
+    sel.value = data._id;
+
+    input.value = "";
+    setTimeout(() => { document.getElementById("advice-upload-row").classList.add("hidden"); }, 800);
+  } catch (e) {
+    statusEl.textContent = `✗ ${e.message}`;
+    statusEl.className = "text-xs mt-1 text-red-400";
+  }
+}
+
+async function runAdvice() {
+  if (!_currentResultsRunId) return;
+
+  const docId = document.getElementById("advice-ctx-select").value || null;
+  const progressWrap = document.getElementById("advice-progress-wrap");
+  const bar = document.getElementById("advice-progress-bar");
+  const label = document.getElementById("advice-progress-label");
+  const output = document.getElementById("advice-output");
+  const btn = document.getElementById("btn-run-advice");
+
+  progressWrap.classList.remove("hidden");
+  output.classList.add("hidden");
+  output.innerHTML = "";
+  bar.style.width = "10%";
+  label.textContent = "Avvio…";
+  btn.disabled = true;
+
+  try {
+    await API.post(`/api/runs/${_currentResultsRunId}/advice`, { doc_id: docId });
+  } catch (e) {
+    toast(e.message, false);
+    btn.disabled = false;
+    return;
+  }
+
+  bar.style.width = "30%";
+  label.textContent = "Generazione consigli in corso…";
+
+  if (_adviceSse) _adviceSse.close();
+  _adviceSse = new EventSource(`/api/runs/${_currentResultsRunId}/advice/progress`);
+
+  _adviceSse.onmessage = ev => {
+    const data = JSON.parse(ev.data);
+
+    if (data.type === "log") {
+      bar.style.width = "60%";
+      label.textContent = data.message;
+
+    } else if (data.type === "error") {
+      bar.style.width = "0%";
+      label.textContent = `Errore: ${data.message}`;
+      _adviceSse.close();
+      btn.disabled = false;
+      toast(data.message, false);
+
+    } else if (data.type === "done") {
+      bar.style.width = "100%";
+      label.textContent = "Consigli generati.";
+      _adviceSse.close();
+
+      output.innerHTML = _adviceMd(data.advice || "Nessun consiglio generato.");
+      output.classList.remove("hidden");
+      btn.disabled = false;
+    }
+  };
+
+  _adviceSse.onerror = () => {
+    _adviceSse.close();
+    label.textContent = "Connessione SSE persa.";
+    btn.disabled = false;
+  };
+}
+
+function _adviceMd(text) {
+  if (!text) return "";
+  const escaped = text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+
+  return escaped
+    // Headers
+    .replace(/^### (.+)$/gm, '<h3 class="text-slate-200 font-bold text-sm mt-3 mb-1">$1</h3>')
+    .replace(/^## (.+)$/gm, '<h2 class="text-slate-100 font-bold text-base mt-4 mb-1">$1</h2>')
+    .replace(/^# (.+)$/gm, '<h1 class="text-slate-100 font-bold text-lg mt-4 mb-2">$1</h1>')
+    // Bold
+    .replace(/\*\*(.+?)\*\*/g, '<strong class="text-slate-200">$1</strong>')
+    // Bullet lists
+    .replace(/^[-•]\s+(.+)$/gm, '<li class="ml-4 list-disc text-slate-300">$1</li>')
+    // Numbered lists
+    .replace(/^\d+\.\s+(.+)$/gm, '<li class="ml-4 list-decimal text-slate-300">$1</li>')
+    // Line breaks
+    .replace(/\n\n/g, '</p><p class="mt-2">')
+    .replace(/\n/g, "<br>");
 }

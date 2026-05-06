@@ -33,6 +33,9 @@ def get_knowledge_col():
 def get_evaluations_col():
     return get_db()["evaluations"]
 
+def get_system_contexts_col():
+    return get_db()["system_contexts"]
+
 def create_indexes():
     get_runs_col().create_index([("suite_id", ASCENDING)])
     get_results_col().create_index([("run_id", ASCENDING)])
