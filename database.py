@@ -39,6 +39,9 @@ def get_system_contexts_col():
 def get_run_templates_col():
     return get_db()["run_templates"]
 
+def get_schedules_col():
+    return get_db()["run_schedules"]
+
 def create_indexes():
     get_runs_col().create_index([("suite_id", ASCENDING)])
     get_results_col().create_index([("run_id", ASCENDING)])

@@ -264,9 +264,7 @@ async function applyRunTemplate() {
   const id = sel?.value;
   if (!id) { toast("Seleziona un template prima", false); return; }
   try {
-    const templates = await API.get("/api/run-templates/");
-    const tpl = templates.find(t => t._id === id);
-    if (!tpl) { toast("Template non trovato", false); return; }
+    const tpl = await API.get(`/api/run-templates/${id}`);
     _runnerTargets = (tpl.targets || []).map(t => ({ ...t }));
     _renderRunnerTargets();
     if (tpl.override_credentials_role) {
@@ -276,6 +274,10 @@ async function applyRunTemplate() {
       const suiteSelect = document.getElementById("run-suite-select");
       if (suiteSelect) suiteSelect.value = tpl.suite_id;
     }
+    if (tpl.run_name) {
+      const nameEl = document.getElementById("run-name");
+      if (nameEl) nameEl.value = tpl.run_name;
+    }
     toast(`Template "${escapeHtml(tpl.name)}" caricato`);
   } catch (e) { toast(e.message, false); }
 }
@@ -283,17 +285,32 @@ async function applyRunTemplate() {
 async function saveRunTemplate() {
   const name = prompt("Nome del template:");
   if (!name?.trim()) return;
-  const targets     = _runnerTargets.map(t => ({ ...t }));
+  const targets      = _runnerTargets.map(t => ({ ...t }));
   const overrideRole = document.getElementById("run-override-role")?.value || null;
   const suiteId      = document.getElementById("run-suite-select")?.value || null;
+  const runName      = document.getElementById("run-name")?.value.trim() || null;
   try {
     await API.post("/api/run-templates/", {
       name: name.trim(),
       targets,
       override_credentials_role: overrideRole || null,
       suite_id: suiteId || null,
+      run_name: runName || null,
     });
     toast("Template salvato");
+    loadRunTemplates();
+  } catch (e) { toast(e.message, false); }
+}
+
+async function renameRunTemplate() {
+  const sel = document.getElementById("run-template-select");
+  const id = sel?.value;
+  if (!id) { toast("Seleziona un template da rinominare", false); return; }
+  const newName = prompt("Nuovo nome:");
+  if (!newName?.trim()) return;
+  try {
+    await API.patch(`/api/run-templates/${id}`, { name: newName.trim() });
+    toast("Template rinominato");
     loadRunTemplates();
   } catch (e) { toast(e.message, false); }
 }

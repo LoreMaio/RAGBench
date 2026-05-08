@@ -530,6 +530,7 @@ async function deleteRun() {
 // ── AI Advice ─────────────────────────────────────────────────────────────────
 
 let _adviceSse = null;
+let _adviceRawText = null;
 
 async function openAdviceModal() {
   if (!_currentResultsRunId) { toast("Seleziona un run", false); return; }
@@ -542,6 +543,9 @@ async function openAdviceModal() {
   document.getElementById("advice-progress-label").textContent = "";
   document.getElementById("advice-upload-row").classList.add("hidden");
   document.getElementById("btn-run-advice").disabled = false;
+  document.getElementById("btn-copy-advice")?.classList.add("hidden");
+  document.getElementById("btn-download-advice")?.classList.add("hidden");
+  _adviceRawText = null;
 
   // Warn if no evaluations
   const hasEvals = Object.keys(_evalIndex).length > 0;
@@ -616,12 +620,16 @@ async function runAdvice() {
   const output = document.getElementById("advice-output");
   const btn = document.getElementById("btn-run-advice");
 
+  const pct = document.getElementById("advice-progress-pct");
   progressWrap.classList.remove("hidden");
   output.classList.add("hidden");
   output.innerHTML = "";
   bar.style.width = "10%";
+  if (pct) pct.textContent = "10%";
   label.textContent = "Avvio…";
   btn.disabled = true;
+  document.getElementById("btn-copy-advice")?.classList.add("hidden");
+  document.getElementById("btn-download-advice")?.classList.add("hidden");
 
   try {
     await API.post(`/api/runs/${_currentResultsRunId}/advice`, { doc_id: docId });
@@ -632,6 +640,7 @@ async function runAdvice() {
   }
 
   bar.style.width = "30%";
+  if (pct) pct.textContent = "30%";
   label.textContent = "Generazione consigli in corso…";
 
   if (_adviceSse) _adviceSse.close();
@@ -642,10 +651,12 @@ async function runAdvice() {
 
     if (data.type === "log") {
       bar.style.width = "60%";
+      if (pct) pct.textContent = "60%";
       label.textContent = data.message;
 
     } else if (data.type === "error") {
       bar.style.width = "0%";
+      if (pct) pct.textContent = "";
       label.textContent = `Errore: ${data.message}`;
       _adviceSse.close();
       btn.disabled = false;
@@ -653,20 +664,45 @@ async function runAdvice() {
 
     } else if (data.type === "done") {
       bar.style.width = "100%";
+      if (pct) pct.textContent = "100%";
       label.textContent = "Consigli generati.";
       _adviceSse.close();
 
-      output.innerHTML = _adviceMd(data.advice || "Nessun consiglio generato.");
+      _adviceRawText = data.advice || "";
+      output.innerHTML = _adviceMd(_adviceRawText || "Nessun consiglio generato.");
       output.classList.remove("hidden");
       btn.disabled = false;
+      document.getElementById("btn-copy-advice")?.classList.remove("hidden");
+      document.getElementById("btn-download-advice")?.classList.remove("hidden");
     }
   };
 
   _adviceSse.onerror = () => {
     _adviceSse.close();
+    if (pct) pct.textContent = "";
     label.textContent = "Connessione SSE persa.";
     btn.disabled = false;
   };
+}
+
+async function copyAdvice() {
+  if (!_adviceRawText) { toast("Nessun consiglio da copiare", false); return; }
+  try {
+    await navigator.clipboard.writeText(_adviceRawText);
+    toast("Copiato negli appunti");
+  } catch {
+    toast("Copia non supportata dal browser", false);
+  }
+}
+
+function downloadAdvice() {
+  if (!_adviceRawText) { toast("Genera prima i consigli", false); return; }
+  const blob = new Blob([_adviceRawText], { type: "text/markdown;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `advice-${new Date().toISOString().slice(0, 10)}.md`;
+  a.click();
+  URL.revokeObjectURL(a.href);
 }
 
 function _adviceMd(text) {

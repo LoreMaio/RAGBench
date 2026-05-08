@@ -59,6 +59,10 @@
         class="nav-btn flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-left transition-colors">
         <span class="text-pink-400">↗</span> Trend
       </button>
+      <button onclick="showView('schedules')" data-view="schedules"
+        class="nav-btn flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-left transition-colors">
+        <span class="text-orange-400">⏰</span> Schedules
+      </button>
       <div class="flex-1"></div>
       <button onclick="showView('settings')" data-view="settings"
         class="nav-btn flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm text-left transition-colors">
@@ -238,6 +242,7 @@
                   <option value="">— nessun template —</option>
                 </select>
                 <button onclick="applyRunTemplate()" class="btn-secondary text-xs px-2.5 py-1.5 shrink-0">Carica</button>
+                <button onclick="renameRunTemplate()" class="text-xs text-slate-600 hover:text-cyan-400 transition-colors px-1.5 shrink-0" title="Rinomina template">✎</button>
                 <button onclick="deleteRunTemplate()" class="text-xs text-slate-600 hover:text-red-400 transition-colors px-1.5 shrink-0" title="Elimina template selezionato">✕</button>
               </div>
             </div>
@@ -426,7 +431,9 @@
             <!-- Advice output -->
             <div id="advice-output" class="hidden flex-1 overflow-y-auto bg-slate-900/60 rounded-xl p-4 text-sm text-slate-300 leading-relaxed prose-advice mb-3"></div>
 
-            <div class="flex gap-2 justify-end mt-auto pt-2">
+            <div class="flex gap-2 justify-end mt-auto pt-2 flex-wrap">
+              <button onclick="copyAdvice()" id="btn-copy-advice" class="btn-secondary text-sm px-3 py-1.5 hidden">📋 Copia</button>
+              <button onclick="downloadAdvice()" id="btn-download-advice" class="btn-secondary text-sm px-3 py-1.5 hidden">⬇ Scarica .md</button>
               <button onclick="closeModal('modal-advice')" class="btn-secondary text-sm px-3 py-1.5">Chiudi</button>
               <button onclick="runAdvice()" id="btn-run-advice" class="btn-primary text-sm px-3 py-1.5">▶ Genera Consigli</button>
             </div>
@@ -601,12 +608,27 @@
 
       <!-- ── TREND VIEW ────────────────────────────────────────────────── -->
       <div id="view-trend" class="view hidden">
-        <div class="flex items-center justify-between mb-6">
+        <div class="flex items-center justify-between mb-4">
           <div>
             <h1 class="text-lg font-bold text-slate-200">Trend Security Score</h1>
             <p class="text-sm text-slate-500 mt-0.5">Andamento nel tempo dei security score di tutti i run completati</p>
           </div>
-          <button onclick="initDashboard()" class="btn-secondary text-sm px-3 py-1.5">↻ Aggiorna</button>
+          <div class="flex items-center gap-3">
+            <label class="text-xs text-slate-500">Soglia alert</label>
+            <input type="number" id="threshold-input" min="0" max="100" value="60"
+              class="input-field w-16 text-sm text-center"
+              oninput="setThreshold(parseInt(this.value)||0)">
+            <button onclick="initDashboard()" class="btn-secondary text-sm px-3 py-1.5">↻ Aggiorna</button>
+          </div>
+        </div>
+
+        <!-- Alert soglia -->
+        <div id="trend-alert" class="hidden mb-4 rounded-xl bg-red-500/10 border border-red-500/30 px-4 py-3 flex items-center gap-3">
+          <span class="text-red-400 text-xl">⚠</span>
+          <div>
+            <p class="text-sm font-bold text-red-400">Security Score sotto la soglia</p>
+            <p id="trend-alert-text" class="text-xs text-slate-400"></p>
+          </div>
         </div>
 
         <div id="trend-loading" class="text-center py-20 hidden">
@@ -666,6 +688,106 @@
         </div>
       </div>
 
+      <!-- ── SCHEDULES VIEW ───────────────────────────────────────────────── -->
+      <div id="view-schedules" class="view hidden">
+        <div class="flex items-center justify-between mb-6">
+          <div>
+            <h1 class="text-lg font-bold text-slate-200">Run Programmati</h1>
+            <p class="text-sm text-slate-500 mt-0.5">Esegui suite di test automaticamente in base a orari configurati</p>
+          </div>
+          <button onclick="openNewScheduleModal()" class="btn-primary text-sm px-3 py-1.5">+ Nuovo Schedule</button>
+        </div>
+
+        <div id="schedules-loading" class="text-center py-20 hidden">
+          <p class="text-slate-600 text-sm">Caricamento…</p>
+        </div>
+
+        <div id="schedules-empty" class="text-center py-20 hidden">
+          <div class="text-4xl mb-3">⏰</div>
+          <p class="text-slate-400 font-medium mb-1">Nessun run programmato</p>
+          <p class="text-slate-600 text-sm mb-5">Crea uno schedule per eseguire test automaticamente a orari prestabiliti</p>
+          <button onclick="openNewScheduleModal()" class="btn-primary text-sm px-4 py-2">+ Crea il primo schedule</button>
+        </div>
+
+        <div id="schedules-list" class="space-y-3 hidden"></div>
+
+        <!-- Modal nuovo schedule -->
+        <div id="modal-schedule" class="modal-overlay hidden">
+          <div class="glass rounded-2xl p-5 w-[520px] border border-slate-700/60">
+            <p class="text-base font-bold mb-4 text-slate-200">Nuovo Run Programmato</p>
+
+            <div class="space-y-3">
+              <div>
+                <label class="text-xs text-slate-500 block mb-1">Nome schedule</label>
+                <input id="sched-name" type="text" placeholder="es. Nightly Security Check"
+                  class="input-field w-full text-sm">
+              </div>
+
+              <div class="grid grid-cols-2 gap-3">
+                <div>
+                  <label class="text-xs text-slate-500 block mb-1">Suite</label>
+                  <select id="sched-suite-select" class="input-field w-full text-sm">
+                    <option value="">— seleziona —</option>
+                  </select>
+                </div>
+                <div>
+                  <label class="text-xs text-slate-500 block mb-1">Run Template (target)</label>
+                  <select id="sched-template-select" class="input-field w-full text-sm">
+                    <option value="">— seleziona —</option>
+                  </select>
+                </div>
+              </div>
+
+              <div>
+                <label class="text-xs text-slate-500 block mb-1">Nome run generato</label>
+                <input id="sched-run-name-tmpl" type="text" value="Scheduled {date}"
+                  placeholder="Scheduled {date}" class="input-field w-full text-sm">
+                <p class="text-xs text-slate-600 mt-0.5"><code>{date}</code> viene sostituito con la data/ora</p>
+              </div>
+
+              <div>
+                <label class="text-xs text-slate-500 block mb-2">Orario (UTC)</label>
+                <div class="flex items-center gap-3">
+                  <div class="flex items-center gap-1.5">
+                    <label class="text-xs text-slate-600">Ora</label>
+                    <input id="sched-hour" type="number" min="0" max="23" value="2"
+                      class="input-field w-16 text-sm text-center">
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <label class="text-xs text-slate-600">Minuto</label>
+                    <input id="sched-minute" type="number" min="0" max="59" value="0"
+                      class="input-field w-16 text-sm text-center">
+                  </div>
+                  <div class="flex items-center gap-1.5">
+                    <label class="text-xs text-slate-600">Giorni</label>
+                    <select id="sched-dow" class="input-field text-sm">
+                      <option value="*">Ogni giorno</option>
+                      <option value="mon-fri">Lun–Ven</option>
+                      <option value="sat,sun">Weekend</option>
+                      <option value="mon">Lunedì</option>
+                      <option value="tue">Martedì</option>
+                      <option value="wed">Mercoledì</option>
+                      <option value="thu">Giovedì</option>
+                      <option value="fri">Venerdì</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              <label class="flex items-center gap-2 text-sm text-slate-400">
+                <input type="checkbox" id="sched-enabled" checked class="rounded">
+                Attivo subito
+              </label>
+            </div>
+
+            <div class="flex gap-2 justify-end mt-5">
+              <button onclick="closeModal('modal-schedule')" class="btn-secondary text-sm px-3 py-1.5">Annulla</button>
+              <button onclick="saveSchedule()" class="btn-primary text-sm px-3 py-1.5">Crea Schedule</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <!-- ── SETTINGS VIEW ──────────────────────────────────────────────── -->
       <div id="view-settings" class="view hidden">
         <div class="mb-6">
@@ -709,6 +831,17 @@
           </div>
         </div>
 
+        <!-- System Context per AI Advice -->
+        <div class="glass rounded-2xl p-5 max-w-2xl mt-4">
+          <p class="text-sm text-slate-400 uppercase tracking-widest font-mono mb-1">Contesto Sistema (AI Advice)</p>
+          <p class="text-sm text-slate-500 mb-3">Documenti che l'AI Advice usa per dare consigli specifici al tuo sistema RAG.</p>
+          <div id="system-ctx-list" class="space-y-2 mb-3"></div>
+          <label class="btn-secondary cursor-pointer text-sm px-3 py-1.5 inline-block">
+            + Carica documento
+            <input type="file" accept=".md,.txt,.pdf" class="hidden" onchange="uploadSystemContextSettings(event)">
+          </label>
+        </div>
+
         <!-- Default test suite import -->
         <div class="glass rounded-2xl p-5 max-w-2xl mt-4">
           <p class="text-sm text-slate-400 uppercase tracking-widest font-mono mb-3">Suite Predefinite</p>
@@ -746,6 +879,7 @@
   <script src="/static/js/compare.js"></script>
   <script src="/static/js/settings.js"></script>
   <script src="/static/js/dashboard.js"></script>
+  <script src="/static/js/schedules.js"></script>
   <script>
     let _currentView = "suites";
 
@@ -772,8 +906,9 @@
       if (name === "results")  initResults();
       if (name === "reports")  initReports();
       if (name === "compare")  initCompare();
-      if (name === "trend")    initDashboard();
-      if (name === "settings") loadSettings();
+      if (name === "trend")     initDashboard();
+      if (name === "schedules") initSchedules();
+      if (name === "settings")  loadSettings();
     }
 
     async function checkConnection() {

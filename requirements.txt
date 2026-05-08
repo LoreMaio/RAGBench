@@ -7,4 +7,4 @@ requests>=2.31
 numpy>=1.26
 httpx>=0.27
 pypdf>=4.0
-httpx
+APScheduler>=3.10

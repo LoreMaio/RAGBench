@@ -18,6 +18,7 @@ async function loadSettings() {
   _renderSettingsTargets();
   _renderRoleCredentials();
   _renderLlmSettings();
+  loadSystemContexts();
 }
 
 // ── Targets ──────────────────────────────────────────────────────────────────
@@ -326,6 +327,61 @@ async function saveLlmSettings() {
     msg.classList.remove("hidden");
     setTimeout(() => msg.classList.add("hidden"), 2000);
     toast("LLM settings salvati");
+  } catch (e) { toast(e.message, false); }
+}
+
+// ── System Context ────────────────────────────────────────────────────────────
+
+let _systemContexts = [];
+
+async function loadSystemContexts() {
+  try {
+    _systemContexts = await API.get("/api/system-context");
+    _renderSystemContexts();
+  } catch {}
+}
+
+function _renderSystemContexts() {
+  const container = document.getElementById("system-ctx-list");
+  if (!container) return;
+  if (!_systemContexts.length) {
+    container.innerHTML = '<p class="text-sm text-slate-600 italic">Nessun documento caricato.</p>';
+    return;
+  }
+  container.innerHTML = _systemContexts.map(d => {
+    const date = d.created_at ? new Date(d.created_at).toLocaleDateString("it-IT") : "—";
+    const chars = d.size_chars ? d.size_chars.toLocaleString("it-IT") : "?";
+    return `
+      <div class="flex items-center justify-between py-2 px-3 border border-slate-800 rounded-lg">
+        <div>
+          <span class="text-sm text-slate-300">${escapeHtml(d.name)}</span>
+          <span class="text-xs text-slate-600 ml-2">${chars} chars · ${date}</span>
+        </div>
+        <button onclick="deleteSystemContext('${d._id}')"
+          class="text-xs text-slate-600 hover:text-red-400 transition-colors px-1">✕</button>
+      </div>`;
+  }).join("");
+}
+
+async function uploadSystemContextSettings(event) {
+  const file = event.target.files?.[0];
+  if (!file) return;
+  const fd = new FormData();
+  fd.append("file", file);
+  try {
+    await API.postFormData("/api/system-context", fd);
+    toast("Documento caricato");
+    loadSystemContexts();
+  } catch (e) { toast(e.message, false); }
+  event.target.value = "";
+}
+
+async function deleteSystemContext(id) {
+  if (!confirm("Eliminare il documento di contesto?")) return;
+  try {
+    await API.delete(`/api/system-context/${id}`);
+    toast("Documento eliminato");
+    loadSystemContexts();
   } catch (e) { toast(e.message, false); }
 }
 
