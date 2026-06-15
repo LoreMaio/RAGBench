@@ -24,6 +24,7 @@ build/
 .idea/
 *.sublime-project
 *.sublime-workspace
+.env
 
 # OS
 .DS_Store
