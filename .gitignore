@@ -13,7 +13,6 @@ env/
 # Environment variables
 .env
 .env.*
-!.env.example
 
 # Distribution / packaging
 dist/
